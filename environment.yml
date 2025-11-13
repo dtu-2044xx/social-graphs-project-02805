@@ -1,0 +1,30 @@
+name: 02805-env
+
+channels:
+  - conda-forge
+  - defaults
+
+dependencies:
+  - python=3.12.11
+
+  - pandas
+  - numpy
+  - networkx
+  - matplotlib
+  - jupyter
+
+  - requests
+  - beautifulsoup4
+  - flask
+  - pydantic
+  - sqlalchemy
+  - alembic
+  
+  - wordcloud
+
+  - pip
+  - pip:
+    - black
+    - flake8
+    - mypy
+    - flake8-pyproject
