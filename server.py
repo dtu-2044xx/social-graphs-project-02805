@@ -1,10 +1,12 @@
 import os
-import sqlite3
 from flask import Flask, request, jsonify, g
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, joinedload
 from sqlalchemy.orm import Session as SQLAlchemySession
 from datamodel import *
+from dto import *
+from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
 
 DB_FILE = "data.db"
 DATABASE_URI = f"sqlite:///{DB_FILE}"
@@ -34,50 +36,78 @@ def teardown_request(exception=None):
 
 @app.route("/game", methods=["POST"])
 def add_game():
-    data = request.json
-    if not data or "SteamID" not in data:
-        return jsonify({"error": "Invalid data"}), 400
+    try:
+        game_dto = GameDTO.model_validate(request.json)
+    except ValidationError as e:
+        return jsonify({"error": "Invalid input data", "details": e.errors()}), 400
     
     db = get_db()
-    gameExists = db.query(Game).filter_by(SteamID=data['SteamID']).first()
-    if not gameExists:
 
-        game = Game(
-            SteamID=data["SteamID"],
-            Title=data["Title"],
-            DescriptionSentiment=data["DescriptionSentiment"],
-            TotalRevs=data["TotalRevs"],
-            TotalPosRevs=data["TotalPosRevs"]
-        )
+    new_game = Game(
+        steam_id=game_dto.steam_id,
+        title=game_dto.title,
+        short_desc_sentiment=game_dto.short_desc_sentiment,
+        long_desc_sentiment=game_dto.long_desc_sentiment,
+        pegi_rating=game_dto.pegi_rating,
+        total_revs=game_dto.total_revs,
+        total_pos_revs_perc=game_dto.total_pos_revs_perc,
+        total_eng_revs=game_dto.total_eng_revs,
+        total_pos_eng_revs_perc=game_dto.total_pos_revs_perc
+    )
 
-        if "Tags" in data:
-            game.tags.clear()
-            for tagName, tagVote in data["Tags"]:
-                tag = db.query(Tag).filter_by(TagName=tagName).first()
-                if not tag:
-                    tag = Tag(TagName=tagName)
-                gameTag = GameTag(Count=tagVote)
-                gameTag.tag = tag
-                game.tags.append(gameTag)
-        
-        if "ReviewSentiments" in data:
-            game.reviews.clear()
-            for sentiment in data["ReviewSentiments"]:
-                reviewSentiment = Review(Sentiment=sentiment)
-                game.reviews.append(reviewSentiment)
-        
-        db.add(game)
+    db.add(new_game)
+
+    def get_or_create(model, name_attr, name_value):
+        instance = db.query(model).filter(getattr(model, name_attr) == name_value).first()
+        if instance:
+            return instance
+        else:
+            instance = model(**{name_attr: name_value})
+            db.add(instance)
+            return instance
+    
+    for tag_dto in game_dto.tags:
+        tag_obj = get_or_create(Tag, "tag_name", tag_dto.tag_name)
+        new_game_tag = GameTag(game=new_game, vote_count=tag_dto.vote_count, tag=tag_obj)
+        db.add(new_game_tag)
+
+    for dev_dto in game_dto.developers:
+        dev_obj = get_or_create(Developer, "dev_name", dev_dto.dev_name)
+        new_game.developers.append(dev_obj)
+
+    for pub_dto in game_dto.publishers:
+        pub_obj = get_or_create(Publisher, "pub_name", pub_dto.pub_name)
+        new_game.publishers.append(pub_obj)
+
+    for review_dto in game_dto.review_sentiments:
+        review_obj = ReviewSentiment(sentiment_score=review_dto.sentiment_score, recommend=review_dto.recommend)
+        new_game.review_sentiments.append(review_obj)
+
+    try:
         db.commit()
-
-        return jsonify({"success": True, "steamID": game.SteamID}), 201
-    return jsonify({"erro": "Game already exists"}), 400
+    except IntegrityError as e:
+        db.rollback()
+        return jsonify({
+            "error": "Error in inserting game",
+            "details": e.errors()
+        }), 409
+    
+    return jsonify({"success": True, "steam_id": new_game.steam_id}), 201
 
 @app.route("/game/<int:steamid>", methods=["GET"])
 def get_game(steamid):
     db = get_db()
-    game = db.query(Game).options(joinedload(Game.tags)).filter_by(SteamID=steamid).first()
+
+    game: Game = db.query(Game).options(
+        joinedload(Game.tags).joinedload(GameTag.tag),
+        joinedload(Game.developers),
+        joinedload(Game.publishers),
+        joinedload(Game.review_sentiments),
+    ).filter(Game.steam_id==steamid).first()
+
     if game:
-        return jsonify(game.to_dict())
+        game_dto = game.to_dto()
+        return jsonify(game_dto.model_dump())
     else:
         return jsonify({"error": "Game not found"}), 404
 

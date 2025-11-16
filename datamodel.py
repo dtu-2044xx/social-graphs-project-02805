@@ -1,68 +1,109 @@
-from sqlalchemy import create_engine, Column, Integer, String, ForeignKey, Float
-from sqlalchemy.orm import declarative_base, relationship, sessionmaker
+from sqlalchemy import Column, Integer, String, ForeignKey, Float, Table, Boolean
+from sqlalchemy.orm import declarative_base, relationship
+from dto import *
 
 Base = declarative_base()
 
+game_developers_table = Table(
+    "game_developers", Base.metadata,
+    Column("game_id", Integer, ForeignKey("games.steam_id"), primary_key=True),
+    Column("developer_id", Integer, ForeignKey("developers.dev_id"), primary_key=True),
+)
+
+game_publishers_table = Table(
+    "game_publishers", Base.metadata,
+    Column("game_id", Integer, ForeignKey("games.steam_id"), primary_key=True),
+    Column("developer_id", Integer, ForeignKey("publishers.pub_id"), primary_key=True),
+)
+
 class GameTag(Base):
     __tablename__ = "game_tags"
-    GameID = Column("game_id", Integer, ForeignKey("games.SteamID"), primary_key=True)
-    TagID = Column("tag_id", Integer, ForeignKey("tags.TagID"), primary_key=True)
-    Count = Column(Integer, nullable=False)
+    
+    game_id = Column(Integer, ForeignKey("games.steam_id"), primary_key=True)
+    tag_id = Column(Integer, ForeignKey("tags.tag_id"), primary_key=True)
+    vote_count = Column(Integer, nullable=False)
 
     game = relationship("Game", back_populates="tags")
     tag = relationship("Tag", back_populates="games")
 
 class Game(Base):
     __tablename__ = "games"
-    SteamID = Column(Integer, primary_key=True)
-    Title = Column(String, nullable=False)
-    DescriptionSentiment = Column(Integer, nullable=False)
-    TotalRevs = Column(Integer, default=0)
-    TotalPosRevs = Column(Integer, default=0)
-    
-    reviews = relationship("Review", back_populates="game", cascade="all, delete-orphan")
 
+    steam_id = Column(Integer, primary_key=True, autoincrement=False)
+    title = Column(String, nullable=False)
+    short_desc_sentiment = Column(Float, nullable=False)
+    long_desc_sentiment = Column(Float, nullable=False)
+    pegi_rating = Column(String, nullable=False)
+    total_revs = Column(Integer, nullable=False)
+    total_pos_revs_perc = Column(Integer, nullable=False)
+    total_eng_revs = Column(Integer, nullable=False)
+    total_pos_eng_revs_perc = Column(Integer, nullable=False)
+    
+    review_sentiments = relationship("ReviewSentiment", back_populates="game", cascade="all, delete-orphan")
+    developers = relationship("Developer", secondary=game_developers_table, back_populates="games")
+    publishers = relationship("Publisher", secondary=game_publishers_table, back_populates="games")
     tags = relationship("GameTag", back_populates="game", cascade="all, delete-orphan")
 
-    def __repr__(self):
-        return f"<Game(Title='{self.Title}', SteamID={self.SteamID})>"
-    
-    def to_dict(self):
-        return {
-            "SteamID": self.SteamID,
-            "Title": self.Title,
-            "DescriptionSentiment": self.DescriptionSentiment,
-            "TotalRevs": self.TotalRevs,
-            "TotalPosRevs": self.TotalPosRevs,
-            "ReviewSentiments": [review.Sentiment for review in self.reviews],
-            "Tags": [{"name": tag.tag.TagName, "count": tag.Count} for tag in self.tags]
-        }
+    def to_dto(self) -> GameDTO:
+        return GameDTO(
+            steam_id=self.steam_id,
+            title=self.title,
+            short_desc_sentiment=self.short_desc_sentiment,
+            long_desc_sentiment=self.long_desc_sentiment,
+            pegi_rating=self.pegi_rating,
+            total_revs=self.total_revs,
+            total_pos_revs_perc=self.total_pos_revs_perc,
+            total_eng_revs=self.total_eng_revs,
+            total_pos_eng_revs_perc=self.total_pos_eng_revs_perc,
 
-class Review(Base):
-    __tablename__ = "reviews"
+            review_sentiments=[
+                ReviewSentimentDTO(sentiment_score=rs.sentiment_score, recommend=rs.recommend)
+                for rs in self.review_sentiments
+            ],
+            developers=[
+                DeveloperDTO(dev_name=dev.dev_name)
+                for dev in self.developers
+            ],
+            publishers=[
+                PublisherDTO(pub_name=pub.pub_name)
+                for pub in self.publishers
+            ],
+            tags=[
+                TagDTO(tag_name=gt.tag.tag_name, vote_count=gt.vote_count)
+                for gt in self.tags
+            ]
+        )
 
-    ReviewID = Column(Integer, primary_key=True, autoincrement=True)
-    Sentiment = Column(Float)
-    GameID = Column(Integer, ForeignKey("games.SteamID"), nullable=False)
+class ReviewSentiment(Base):
+    __tablename__ = "review_sentiments"
 
-    game = relationship("Game", back_populates="reviews")
+    review_id = Column(Integer, primary_key=True, autoincrement=True)
+    sentiment_score = Column(Float, nullable=False)
+    recommend = Column(Boolean, nullable=False)
+    game_id = Column(Integer, ForeignKey("games.steam_id"), nullable=False)
 
-    def __repr__(self):
-        return f"<Review(Game='{self.game.Title}', Content='{self.Content[:20]}...')>"
+    game = relationship("Game", back_populates="review_sentiments")
 
 class Tag(Base):
     __tablename__ = "tags"
 
-    TagID = Column(Integer, primary_key=True, autoincrement=True)
-    TagName = Column(String, nullable=False, unique=True)
+    tag_id = Column(Integer, primary_key=True, autoincrement=True)
+    tag_name = Column(String, nullable=False, unique=True)
 
-    games = relationship("GameTag", back_populates="tag", cascade="all, delete-orphan")
+    games = relationship("GameTag", back_populates="tag")
 
-    def __repr__(self):
-        return f"<Tag(TagName='{self.TagName}')>"
-    
-def get_session(db_path="data.db"):
-    engine = create_engine(f"sqlite:///{db_path}")
-    Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine)
-    return Session()
+class Developer(Base):
+    __tablename__ = "developers"
+
+    dev_id = Column(Integer, primary_key=True, autoincrement=True)
+    dev_name = Column(String, nullable=False, unique=True)
+
+    games = relationship("Game", secondary=game_developers_table, back_populates="developers")
+
+class Publisher(Base):
+    __tablename__ = "publishers"
+
+    pub_id = Column(Integer, primary_key=True, autoincrement=True)
+    pub_name = Column(String, nullable=False, unique=True)
+
+    games = relationship("Game", secondary=game_publishers_table, back_populates="publishers")
