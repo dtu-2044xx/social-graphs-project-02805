@@ -52,7 +52,8 @@ def add_game():
         total_revs=game_dto.total_revs,
         total_pos_revs_perc=game_dto.total_pos_revs_perc,
         total_eng_revs=game_dto.total_eng_revs,
-        total_pos_eng_revs_perc=game_dto.total_pos_revs_perc
+        total_pos_eng_revs_perc=game_dto.total_pos_revs_perc,
+        more_like_this=game_dto.more_like_this
     )
 
     db.add(new_game)
@@ -110,6 +111,13 @@ def get_game(steamid):
         return jsonify(game_dto.model_dump())
     else:
         return jsonify({"error": "Game not found"}), 404
+
+@app.route("/game/all", methods=["GET"])
+def get_all_games():
+    db = get_db()
+    all_games = db.query(Game).all()
+    all_games_dtos = [game.to_dto().model_dump() for game in all_games]
+    return jsonify(all_games_dtos)
 
 if __name__ == "__main__":
     init_db()

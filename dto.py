@@ -30,3 +30,4 @@ class GameDTO(BaseModel):
     developers: List[DeveloperDTO]
     publishers: List[PublisherDTO]
     tags: List[TagDTO]
+    more_like_this: List[int]

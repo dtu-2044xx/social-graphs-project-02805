@@ -1,8 +1,25 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, Float, Table, Boolean
+from sqlalchemy import Column, Integer, String, ForeignKey, Float, Table, Boolean, TypeDecorator, Text
 from sqlalchemy.orm import declarative_base, relationship
 from dto import *
+import json
 
 Base = declarative_base()
+
+class JsonEncodedList(TypeDecorator):
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        else:
+            return json.dumps(value)
+    
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        else:
+            return json.loads(value)
 
 game_developers_table = Table(
     "game_developers", Base.metadata,
@@ -43,6 +60,7 @@ class Game(Base):
     developers = relationship("Developer", secondary=game_developers_table, back_populates="games")
     publishers = relationship("Publisher", secondary=game_publishers_table, back_populates="games")
     tags = relationship("GameTag", back_populates="game", cascade="all, delete-orphan")
+    more_like_this = Column(JsonEncodedList)
 
     def to_dto(self) -> GameDTO:
         return GameDTO(
@@ -71,7 +89,8 @@ class Game(Base):
             tags=[
                 TagDTO(tag_name=gt.tag.tag_name, vote_count=gt.vote_count)
                 for gt in self.tags
-            ]
+            ],
+            more_like_this=self.more_like_this
         )
 
 class ReviewSentiment(Base):
