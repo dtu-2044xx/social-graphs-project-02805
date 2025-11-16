@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, Float, Table, Boolean, TypeDecorator, Text
 from sqlalchemy.orm import declarative_base, relationship
-from dto import *
+from datamodel.dto import *
 import json
 
 Base = declarative_base()

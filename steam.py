@@ -1,6 +1,6 @@
 import requests
 import re
-from dto import *
+from datamodel.dto import *
 
 def get_dto_from_steam(steamid) -> GameDTO:
     id = str(steamid)

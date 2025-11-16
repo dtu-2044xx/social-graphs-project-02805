@@ -3,8 +3,8 @@ from flask import Flask, request, jsonify, g
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, joinedload
 from sqlalchemy.orm import Session as SQLAlchemySession
-from datamodel import *
-from dto import *
+from datamodel.database import *
+from datamodel.dto import *
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
