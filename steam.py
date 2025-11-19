@@ -2,6 +2,7 @@ import requests
 import re
 from datamodel.dto import *
 from sentimentCalc import calculateSentimentOfText
+from typing import Tuple, List
 
 def get_dto_from_steam(steamid) -> GameDTO:
     id = str(steamid)
@@ -42,9 +43,11 @@ def get_dto_from_steam(steamid) -> GameDTO:
     if response1.status_code == 200:
         reviews = [(x["review"],x["voted_up"]) for x in response1.json()["reviews"]]
     reviewDTOs = []
-    for review in reviews[:2]: # TODO: remove limit
-        reviewDTO = ReviewSentimentDTO(recommend=review[1], sentiment_score=calculateSentimentOfText(review[0]))
-        reviewDTOs.append(reviewDTO)
+    for review in reviews:
+        sentiment_score=calculateSentimentOfText(review[0])
+        if sentiment_score is not None:
+            reviewDTO = ReviewSentimentDTO(recommend=review[1], sentiment_score=sentiment_score)
+            reviewDTOs.append(reviewDTO)
 
     response2 = requests.get("https://store.steampowered.com/api/appdetails?appids="+id+"&l=english%20to%20obtain:")
     if response2.status_code == 200:
@@ -77,29 +80,24 @@ def get_dto_from_steam(steamid) -> GameDTO:
     )
 
 
-def BFS_from_IDs(steamids,max):
+def BFS_from_IDs(steamids: List[int], max: int, progressPrint: bool = False) -> Tuple[List[GameDTO], List[int]]:
     checked = set(steamids)
     dtos = []
     rejects = []
-    while len(steamids) >0:
-        #print(len(steamids))
+    while len(steamids) > 0:
+        if progressPrint and len(dtos) % 10 == 0:
+            print(f"{len(dtos)} out of {max} found")
         id = steamids.pop(0)
         try:
             current_game = get_dto_from_steam(id)
             dtos.append(current_game)
-        except:
-            #print(id,"fail")
+            for id in current_game.more_like_this:
+                if id not in checked and len(checked)<max:
+                    steamids.append(id)
+                    checked.add(id)
+        except Exception as e:
+            print(f"{id} failed due to", e)
             rejects.append(id)
-        for id in current_game.more_like_this:
-            if id not in checked and len(checked)<max:
-                steamids.append(id)
-                checked.add(id)
+    if progressPrint:
+        print(f"{len(dtos)} out of {max} found")
     return (dtos,rejects)
-
-csgonet,rejects = BFS_from_IDs([730],10)
-for d in csgonet:
-    print(d.title)
-print(len(csgonet))
-for r in rejects:
-    print("Rejected:",r)
-#get_dto_from_steam(730)

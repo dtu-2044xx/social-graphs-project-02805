@@ -7,7 +7,7 @@ for l in happinessdatalines:
     l2 = l.split()
     mapOfHappiness[l2[0]]=float(l2[2])
 
-def calculateSentimentOfText(textString) -> float:
+def calculateSentimentOfText(textString) -> float | None:
     wordsScored = 0
     happinessSum = 0
     tokens = word_tokenize(textString)
@@ -21,4 +21,7 @@ def calculateSentimentOfText(textString) -> float:
         if happinessScore == None: continue
         wordsScored += 1
         happinessSum += happinessScore
+    
+    if wordsScored == 0:
+        return None
     return happinessSum / wordsScored
