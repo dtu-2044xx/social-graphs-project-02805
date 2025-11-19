@@ -1,7 +1,6 @@
 import requests
 import re
 from datamodel.dto import *
-
 def get_dto_from_steam(steamid) -> GameDTO:
     id = str(steamid)
     pagehtml = requests.get("https://store.steampowered.com/app/"+id+"/?l=english").text
@@ -12,14 +11,26 @@ def get_dto_from_steam(steamid) -> GameDTO:
     for tagTuple in tagtuples:
         tag_dto = TagDTO(tag_name=tagTuple[0], vote_count=int(tagTuple[1]) if tagTuple[1].isdigit() else 0)
         tagDTOs.append(tag_dto)
-
-    ratingchunk = re.search(r'<span class="review_summary_count">[^%]*%',pagehtml).group()
-    totalreviews = re.search(r'>[0-9]+[,[0-9]+]?<',ratingchunk).group()[1:-1]
-    positivepercents = re.search(r'[0-9]+[,[0-9]+]?%',ratingchunk).group()[:-1] 
-
-    englishchunkreview = re.search(r'[0-9][^y]*your language',pagehtml).group()
-    englishpositivepercents = englishchunkreview[:2]
-    englishtotalreviews = re.search(r'\d[,[\d]+]?',englishchunkreview[3:]).group()
+    try:
+        ratingchunk = re.search(r'<span class="review_summary_count">[^%]*%',pagehtml).group()
+        totalreviews = re.search(r'>[0-9]+[,[0-9]+]?<',ratingchunk).group()[1:-1]
+        positivepercents = re.search(r'[0-9]+[,[0-9]+]?%',ratingchunk).group()[:-1] 
+    except:
+        try:
+            ratingchunk = re.search(r'[\d]*% of the \d[,[\d]+]? user reviews for this game',pagehtml).group()
+            totalreviews = re.search(r'[0-9]+[,[0-9]+]? u',ratingchunk).group()[:-2]
+            positivepercents = re.search(r'[0-9]+[,[0-9]+]?%',ratingchunk).group()[:-1] 
+        except:
+            totalreviews = "-1"
+            positivepercents = "-1"
+    try:
+        englishchunkreview = re.search(r'[0-9][^y]*your language',pagehtml).group()
+        englishpositivepercents = re.search(r'[0-9]+[,[0-9]+]?%',englishchunkreview).group()[:-1]
+        englishtotalreviews = re.search(r'\d[,[\d]+]?',englishchunkreview[3:]).group()
+    except:
+        englishpositivepercents = "-1"
+        englishtotalreviews = "-1"
+    
 
     recommendedhtml = requests.get("https://store.steampowered.com/recommended/morelike/app/"+id+"/?quot&?l=english").text
     recommendations = re.findall(r'<a class="recommendation_btn"[^>]*>',recommendedhtml)[:9]
@@ -39,7 +50,10 @@ def get_dto_from_steam(steamid) -> GameDTO:
         title = details["name"]
         longdesc = details["detailed_description"]
         shortdesc = details["short_description"]
-        pegiRating = details["ratings"]["pegi"]["rating"]
+        try:
+            pegiRating = details["ratings"]["pegi"]["rating"]
+        except:
+            pegiRating = "Not Found"
         developers = details["developers"]
         publishers = details["publishers"]
 
@@ -59,3 +73,31 @@ def get_dto_from_steam(steamid) -> GameDTO:
         tags=tagDTOs,
         more_like_this=more_like_this_ids
     )
+
+
+def BFS_from_IDs(steamids,max):
+    checked = set(steamids)
+    dtos = []
+    rejects = []
+    while len(steamids) >0:
+        #print(len(steamids))
+        id = steamids.pop(0)
+        try:
+            current_game = get_dto_from_steam(id)
+            dtos.append(current_game)
+        except:
+            #print(id,"fail")
+            rejects.append(id)
+        for id in current_game.more_like_this:
+            if id not in checked and len(checked)<max:
+                steamids.append(id)
+                checked.add(id)
+    return (dtos,rejects)
+
+csgonet,rejects = BFS_from_IDs([730],10)
+for d in csgonet:
+    print(d.title)
+print(len(csgonet))
+for r in rejects:
+    print("Rejected:",r)
+#get_dto_from_steam(730)
