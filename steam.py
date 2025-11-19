@@ -1,6 +1,7 @@
 import requests
 import re
 from datamodel.dto import *
+from sentimentCalc import calculateSentimentOfText
 
 def get_dto_from_steam(steamid) -> GameDTO:
     id = str(steamid)
@@ -30,7 +31,7 @@ def get_dto_from_steam(steamid) -> GameDTO:
         reviews = [(x["review"],x["voted_up"]) for x in response1.json()["reviews"]]
     reviewDTOs = []
     for review in reviews[:2]: # TODO: remove limit
-        reviewDTO = ReviewSentimentDTO(recommend=review[1], sentiment_score=1.0) # TODO: Calculate sentiment
+        reviewDTO = ReviewSentimentDTO(recommend=review[1], sentiment_score=calculateSentimentOfText(review[0]))
         reviewDTOs.append(reviewDTO)
 
     response2 = requests.get("https://store.steampowered.com/api/appdetails?appids="+id+"&l=english%20to%20obtain:")
@@ -46,8 +47,8 @@ def get_dto_from_steam(steamid) -> GameDTO:
     return GameDTO(
         steam_id=steamid,
         title=title,
-        short_desc_sentiment=7.0,  # TODO: Calculate sentiment
-        long_desc_sentiment=8.0,  # TODO: Calculate sentiment
+        short_desc_sentiment=calculateSentimentOfText(shortdesc),
+        long_desc_sentiment=calculateSentimentOfText(longdesc),
         pegi_rating=pegiRating,
         total_revs=int(totalreviews.replace(",", "")),
         total_pos_revs_perc=int(positivepercents.replace(",", "")),

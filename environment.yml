@@ -21,6 +21,7 @@ dependencies:
   - alembic
   
   - wordcloud
+  - nltk
 
   - pip
   - pip:
