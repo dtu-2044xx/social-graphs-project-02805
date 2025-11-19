@@ -30,7 +30,7 @@ game_developers_table = Table(
 game_publishers_table = Table(
     "game_publishers", Base.metadata,
     Column("game_id", Integer, ForeignKey("games.steam_id"), primary_key=True),
-    Column("developer_id", Integer, ForeignKey("publishers.pub_id"), primary_key=True),
+    Column("publisher_id", Integer, ForeignKey("publishers.pub_id"), primary_key=True),
 )
 
 class GameTag(Base):
@@ -55,12 +55,12 @@ class Game(Base):
     total_pos_revs_perc = Column(Integer, nullable=False)
     total_eng_revs = Column(Integer, nullable=False)
     total_pos_eng_revs_perc = Column(Integer, nullable=False)
+    more_like_this = Column(JsonEncodedList)
     
     review_sentiments = relationship("ReviewSentiment", back_populates="game", cascade="all, delete-orphan")
     developers = relationship("Developer", secondary=game_developers_table, back_populates="games")
     publishers = relationship("Publisher", secondary=game_publishers_table, back_populates="games")
     tags = relationship("GameTag", back_populates="game", cascade="all, delete-orphan")
-    more_like_this = Column(JsonEncodedList)
 
     def to_dto(self) -> GameDTO:
         return GameDTO(

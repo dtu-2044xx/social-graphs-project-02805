@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Generic, TypeVar, Literal
 from pydantic import BaseModel
 
 class TagDTO(BaseModel):
@@ -31,3 +31,14 @@ class GameDTO(BaseModel):
     publishers: List[PublisherDTO]
     tags: List[TagDTO]
     more_like_this: List[int]
+
+PayloadType = TypeVar("PayloadType")
+
+class APIError(BaseModel):
+    type: str
+    msg: str
+
+class APIResponse(BaseModel, Generic[PayloadType]):
+    status: Literal["success", "error"]
+    payload: PayloadType | None = None
+    error: APIError | None = None
