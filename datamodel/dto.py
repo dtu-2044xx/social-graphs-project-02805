@@ -20,7 +20,7 @@ class GameDTO(BaseModel):
     title: str
     short_desc_sentiment: float
     long_desc_sentiment: float
-    pegi_rating: str
+    age_rating: str
     total_revs: int
     total_pos_revs_perc: int
     total_eng_revs: int

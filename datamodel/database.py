@@ -50,7 +50,7 @@ class Game(Base):
     title = Column(String, nullable=False)
     short_desc_sentiment = Column(Float, nullable=False)
     long_desc_sentiment = Column(Float, nullable=False)
-    pegi_rating = Column(String, nullable=False)
+    age_rating = Column(String, nullable=False)
     total_revs = Column(Integer, nullable=False)
     total_pos_revs_perc = Column(Integer, nullable=False)
     total_eng_revs = Column(Integer, nullable=False)
@@ -68,7 +68,7 @@ class Game(Base):
             title=self.title,
             short_desc_sentiment=self.short_desc_sentiment,
             long_desc_sentiment=self.long_desc_sentiment,
-            pegi_rating=self.pegi_rating,
+            age_rating=self.age_rating,
             total_revs=self.total_revs,
             total_pos_revs_perc=self.total_pos_revs_perc,
             total_eng_revs=self.total_eng_revs,

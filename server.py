@@ -58,7 +58,7 @@ def add_game():
             title=game_dto.title,
             short_desc_sentiment=game_dto.short_desc_sentiment,
             long_desc_sentiment=game_dto.long_desc_sentiment,
-            pegi_rating=game_dto.pegi_rating,
+            age_rating=game_dto.age_rating,
             total_revs=game_dto.total_revs,
             total_pos_revs_perc=game_dto.total_pos_revs_perc,
             total_eng_revs=game_dto.total_eng_revs,

@@ -55,10 +55,38 @@ def get_dto_from_steam(steamid) -> GameDTO:
         title = details["name"]
         longdesc = details["detailed_description"]
         shortdesc = details["short_description"]
-        try:
-            pegiRating = details["ratings"]["pegi"]["rating"]
-        except:
-            pegiRating = "Not Found"
+        ageRating = "Not found"
+        if "ratings" in details:
+            if "steam_germany" in details["ratings"]:
+                match details["ratings"]["steam_germany"]["rating"]:
+                    case "0":
+                        ageRating = "Any age"
+                    case "6" | "12":
+                        ageRating = "Children"
+                    case "16":
+                        ageRating = "Teenager"
+                    case "18":
+                        ageRating = "Mature"
+            if "pegi" in details["ratings"]:
+                match details["ratings"]["pegi"]["rating"]:
+                    case "3":
+                        ageRating = "Any age"
+                    case "7" | "12":
+                        ageRating = "Children"
+                    case "16":
+                        ageRating = "Teenager"
+                    case "18":
+                        ageRating = "Mature"
+            elif "esrb" in details["ratings"]:
+                match details["ratings"]["esrb"]["rating"]:
+                    case "e":
+                        ageRating = "Any age"
+                    case "e10":
+                        ageRating = "Children"
+                    case "t":
+                        ageRating = "Teenager"
+                    case "m":
+                        ageRating = "Mature"
         developers = details["developers"]
         publishers = details["publishers"]
 
@@ -67,7 +95,7 @@ def get_dto_from_steam(steamid) -> GameDTO:
         title=title,
         short_desc_sentiment=calculateSentimentOfText(shortdesc),
         long_desc_sentiment=calculateSentimentOfText(longdesc),
-        pegi_rating=pegiRating,
+        age_rating=ageRating,
         total_revs=int(totalreviews.replace(",", "")),
         total_pos_revs_perc=int(positivepercents.replace(",", "")),
         total_eng_revs=int(englishtotalreviews.replace(",", "")),
