@@ -52,11 +52,13 @@ def get_dto_from_steam(steamid) -> GameDTO:
     response2 = requests.get("https://store.steampowered.com/api/appdetails?appids="+id+"&l=english%20to%20obtain:")
     if response2.status_code == 200:
         details = response2.json()[id]['data']
-        title = details["name"]
-        longdesc = details["detailed_description"]
-        shortdesc = details["short_description"]
-        ageRating = "Not found"
-        if "ratings" in details:
+        title = details.get("name", "Unknown")
+        longdesc = details.get("detailed_description", "Unknown")
+        longdescSentiment = calculateSentimentOfText(longdesc)
+        shortdesc = details.get("short_description", "Unknwon")
+        shortdescSentiment = calculateSentimentOfText(shortdesc)
+        ageRating = "Unknown"
+        if "ratings" in details and details["ratings"] is not None:
             if "steam_germany" in details["ratings"]:
                 match details["ratings"]["steam_germany"]["rating"]:
                     case "0":
@@ -67,7 +69,7 @@ def get_dto_from_steam(steamid) -> GameDTO:
                         ageRating = "Teenager"
                     case "18":
                         ageRating = "Mature"
-            if "pegi" in details["ratings"]:
+            elif "pegi" in details["ratings"]:
                 match details["ratings"]["pegi"]["rating"]:
                     case "3":
                         ageRating = "Any age"
@@ -87,14 +89,14 @@ def get_dto_from_steam(steamid) -> GameDTO:
                         ageRating = "Teenager"
                     case "m":
                         ageRating = "Mature"
-        developers = details["developers"]
-        publishers = details["publishers"]
+        developers = details.get("developers", "Unknown")
+        publishers = details.get("publishers", "Unknown")
 
     return GameDTO(
         steam_id=steamid,
         title=title,
-        short_desc_sentiment=calculateSentimentOfText(shortdesc),
-        long_desc_sentiment=calculateSentimentOfText(longdesc),
+        short_desc_sentiment=longdescSentiment if longdescSentiment is not None else -1.0,
+        long_desc_sentiment=shortdescSentiment if shortdescSentiment is not None else -1.0,
         age_rating=ageRating,
         total_revs=int(totalreviews.replace(",", "")),
         total_pos_revs_perc=int(positivepercents.replace(",", "")),
