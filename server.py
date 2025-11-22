@@ -63,7 +63,8 @@ def add_game():
             total_pos_revs_perc=game_dto.total_pos_revs_perc,
             total_eng_revs=game_dto.total_eng_revs,
             total_pos_eng_revs_perc=game_dto.total_pos_revs_perc,
-            more_like_this=game_dto.more_like_this
+            more_like_this=game_dto.more_like_this,
+            release_year=game_dto.release_year,
         )
 
         db.add(new_game)

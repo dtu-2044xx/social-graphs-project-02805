@@ -56,6 +56,7 @@ class Game(Base):
     total_eng_revs = Column(Integer, nullable=False)
     total_pos_eng_revs_perc = Column(Integer, nullable=False)
     more_like_this = Column(JsonEncodedList)
+    release_year = Column(Integer, nullable=False)
     
     review_sentiments = relationship("ReviewSentiment", back_populates="game", cascade="all, delete-orphan")
     developers = relationship("Developer", secondary=game_developers_table, back_populates="games")
@@ -73,6 +74,7 @@ class Game(Base):
             total_pos_revs_perc=self.total_pos_revs_perc,
             total_eng_revs=self.total_eng_revs,
             total_pos_eng_revs_perc=self.total_pos_eng_revs_perc,
+            release_year=self.release_year,
 
             review_sentiments=[
                 ReviewSentimentDTO(sentiment_score=rs.sentiment_score, recommend=rs.recommend)

@@ -25,6 +25,7 @@ class GameDTO(BaseModel):
     total_pos_revs_perc: int
     total_eng_revs: int
     total_pos_eng_revs_perc: int
+    release_year: int
 
     review_sentiments: List[ReviewSentimentDTO]
     developers: List[DeveloperDTO]

@@ -3,6 +3,7 @@ import re
 from datamodel.dto import *
 from sentimentCalc import calculateSentimentOfText
 from typing import Tuple, List
+from datetime import datetime
 
 def get_dto_from_steam(steamid) -> GameDTO:
     id = str(steamid)
@@ -91,7 +92,14 @@ def get_dto_from_steam(steamid) -> GameDTO:
                         ageRating = "Mature"
         developers = details.get("developers", "Unknown")
         publishers = details.get("publishers", "Unknown")
-
+        releaseYear = 0
+        if "release_date" in details:
+            if "date" in details["release_date"] and len(details["release_date"]["date"]) != 0:
+                releaseYear = datetime.strptime(details["release_date"]["date"], "%d %b, %Y").year
+            elif "coming_soon" in details:
+                if details["coming_soon"] == True:
+                    releaseYear = 1
+            
     return GameDTO(
         steam_id=steamid,
         title=title,
@@ -106,7 +114,8 @@ def get_dto_from_steam(steamid) -> GameDTO:
         developers=[DeveloperDTO(dev_name=dev) for dev in developers],
         publishers=[PublisherDTO(pub_name=pub) for pub in publishers],
         tags=tagDTOs,
-        more_like_this=more_like_this_ids
+        more_like_this=more_like_this_ids,
+        release_year=releaseYear
     )
 
 
@@ -131,3 +140,5 @@ def BFS_from_IDs(steamids: List[int], max: int, progressPrint: bool = False) -> 
     if progressPrint:
         print(f"{len(dtos)} out of {max} found")
     return (dtos,rejects)
+
+get_dto_from_steam(242050)
