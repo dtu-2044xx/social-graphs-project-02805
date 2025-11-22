@@ -1,7 +1,9 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, Float, Table, Boolean, TypeDecorator, Text
-from sqlalchemy.orm import declarative_base, relationship
+from sqlalchemy.orm import declarative_base, relationship, joinedload, selectinload, Session
 from datamodel.dto import *
 import json
+from sqlalchemy.exc import IntegrityError
+from typing import List
 
 Base = declarative_base()
 
@@ -128,3 +130,74 @@ class Publisher(Base):
     pub_name = Column(String, nullable=False, unique=True)
 
     games = relationship("Game", secondary=game_publishers_table, back_populates="publishers")
+
+def add_game_to_db(db: Session, game_dto: GameDTO) -> str:
+    existing_game: Game = db.query(Game).options(
+        joinedload(Game.tags).joinedload(GameTag.tag),
+        joinedload(Game.developers),
+        joinedload(Game.publishers),
+        joinedload(Game.review_sentiments),
+    ).filter(Game.steam_id==game_dto.steam_id).first()
+
+    if not existing_game:
+        new_game = Game(
+            steam_id=game_dto.steam_id,
+            title=game_dto.title,
+            short_desc_sentiment=game_dto.short_desc_sentiment,
+            long_desc_sentiment=game_dto.long_desc_sentiment,
+            age_rating=game_dto.age_rating,
+            total_revs=game_dto.total_revs,
+            total_pos_revs_perc=game_dto.total_pos_revs_perc,
+            total_eng_revs=game_dto.total_eng_revs,
+            total_pos_eng_revs_perc=game_dto.total_pos_revs_perc,
+            more_like_this=game_dto.more_like_this,
+            release_year=game_dto.release_year,
+        )
+
+        db.add(new_game)
+
+        def get_or_create(model, name_attr, name_value):
+            instance = db.query(model).filter(getattr(model, name_attr) == name_value).first()
+            if instance:
+                return instance
+            else:
+                instance = model(**{name_attr: name_value})
+                db.add(instance)
+                return instance
+        
+        for tag_dto in game_dto.tags:
+            tag_obj = get_or_create(Tag, "tag_name", tag_dto.tag_name)
+            new_game_tag = GameTag(game=new_game, vote_count=tag_dto.vote_count, tag=tag_obj)
+            db.add(new_game_tag)
+
+        for dev_dto in game_dto.developers:
+            dev_obj = get_or_create(Developer, "dev_name", dev_dto.dev_name)
+            new_game.developers.append(dev_obj)
+
+        for pub_dto in game_dto.publishers:
+            pub_obj = get_or_create(Publisher, "pub_name", pub_dto.pub_name)
+            new_game.publishers.append(pub_obj)
+
+        for review_dto in game_dto.review_sentiments:
+            review_obj = ReviewSentiment(sentiment_score=review_dto.sentiment_score, recommend=review_dto.recommend)
+            new_game.review_sentiments.append(review_obj)
+
+        try:
+            db.commit()
+        except IntegrityError as e:
+            db.rollback()
+            return str(e)
+        
+        return "Added"
+    else:
+        return "Exists"
+
+def get_all_games_from_db(db: Session) -> List[GameDTO]:
+    all_games = db.query(Game).options(
+        selectinload(Game.tags).selectinload(GameTag.tag),
+        selectinload(Game.developers),
+        selectinload(Game.publishers),
+        joinedload(Game.review_sentiments),
+    ).all()
+    all_games_dtos = [game.to_dto().model_dump() for game in all_games]
+    return all_games_dtos
