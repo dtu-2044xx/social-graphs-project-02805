@@ -11,7 +11,7 @@ def get_dto_from_steam(steamid) -> GameDTO:
     rawtags = re.findall(r'"tagid"[^}]*',pagehtml)
 
     tagDTOs = []
-    tagtuples = [(re.search(r'name":[^,]*',x).group()[7:-1],re.search(r'count":[^,]*',x).group()[8:-1]) for x in rawtags]
+    tagtuples = [(re.search(r'name":[^,]*',x).group()[7:-1],re.search(r'count":[^,]*',x).group()[7:]) for x in rawtags]
     for tagTuple in tagtuples:
         tag_dto = TagDTO(tag_name=tagTuple[0], vote_count=int(tagTuple[1]) if tagTuple[1].isdigit() else 0)
         tagDTOs.append(tag_dto)
@@ -141,4 +141,4 @@ def BFS_from_IDs(steamids: List[int], max: int, progressPrint: bool = False) -> 
         print(f"{len(dtos)} out of {max} found")
     return (dtos,rejects)
 
-get_dto_from_steam(242050)
+get_dto_from_steam(2679460)
