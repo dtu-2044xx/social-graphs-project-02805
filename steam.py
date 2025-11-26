@@ -140,5 +140,3 @@ def BFS_from_IDs(steamids: List[int], max: int, progressPrint: bool = False) -> 
     if progressPrint:
         print(f"{len(dtos)} out of {max} found")
     return (dtos,rejects)
-
-get_dto_from_steam(2679460)
