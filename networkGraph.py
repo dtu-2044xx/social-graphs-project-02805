@@ -1,7 +1,10 @@
 import networkx as nx
 import matplotlib.pyplot as plt
 from datamodel.dto import *
+from datamodel.analysis import *
 from typing import List
+import pandas as pd
+import seaborn as sns
 
 def createDiGraph(games: List[GameDTO]) -> nx.DiGraph:
     G = nx.DiGraph()
@@ -42,4 +45,101 @@ def drawDiGraph(G: nx.DiGraph):
 
     plt.title("Steam Games linkage", fontsize=24)
     plt.axis('off')
+    plt.show()
+
+def drawBackbone(G: nx.Graph | nx.DiGraph):
+    lG = G
+    if isinstance(G, nx.DiGraph):
+        lG = G.to_undirected()
+
+    
+    edgeBC = nx.edge_betweenness_centrality(lG)
+    minBC = min(edgeBC.values())
+    maxBC = max(edgeBC.values())
+
+    scaledWeights = {}
+    if maxBC == minBC:
+        for edge, bc in edgeBC.items():
+            scaledWeights[edge] = 50
+    else:
+        for edge, bc in edgeBC.items():
+            scaledValue = 1 + ((bc - minBC) / (maxBC - minBC)) * 99
+            scaledWeights[edge] = scaledValue
+
+    backboneG = lG.copy()
+    nx.set_edge_attributes(backboneG, scaledWeights, "weight")
+    threshold = 30
+    backboneGF = nx.Graph()
+
+    for u, v, data in backboneG.edges(data=True):
+        if data["weight"] >= threshold:
+            backboneGF.add_edge(u,v)
+
+    pos = nx.forceatlas2_layout(
+        backboneGF,
+        max_iter=500,
+        scaling_ratio=2.0,
+        gravity=1.0,
+        strong_gravity=True,
+        seed=7
+    )
+
+    degress = dict(lG.degree())
+    nodeSizes = [degress[n] * 5 for n in backboneGF.nodes()]
+    labels = {node: backboneG.nodes[node]["title"] for node in backboneGF.nodes()}
+
+    plt.figure(figsize=(15,15), dpi=200)
+    nx.draw_networkx_nodes(
+        backboneGF,
+        pos,
+        node_size=nodeSizes,
+    )
+    nx.draw_networkx_edges(
+        backboneGF,
+        pos,
+        alpha=0.8
+    )
+    nx.draw_networkx_labels(
+        backboneGF,
+        pos,
+        font_size=5,
+        labels=labels
+    )
+
+    plt.axis("off")
+    plt.title("Backbone network of Steam games\nNode size increases with degree")
+    plt.show()
+
+    print("Amount of nodes:", backboneGF.number_of_nodes())
+    print("Amount of edges:", backboneGF.number_of_edges())
+
+def drawLouvainHeatmap(GCC: nx.Graph, communityMap: TagCommunityMap):
+    lvc = nx.community.louvain_communities(GCC)
+    gameToLouvain = {}
+    for i, communitySet in enumerate(lvc):
+        communityName = f"Louvain_{i}"
+        for steamID in communitySet:
+            gameToLouvain[steamID] = communityName
+
+    gameToTag = {}
+    for tagName, gameList in communityMap.items():
+        for game in gameList:
+            gameToTag[game.steam_id] = tagName
+
+    comparisonData = []
+    for steamID in GCC.nodes():
+        comparisonData.append({
+            "steam_id": steamID,
+            "louvain_community": gameToLouvain.get(steamID, "N/A"),
+            "tag_community": gameToTag.get(steamID, "N/A")
+        })
+    dfComparison = pd.DataFrame(comparisonData)
+
+    confusionMatrix = pd.crosstab(
+        dfComparison["louvain_community"],
+        dfComparison["tag_community"],
+    )
+
+    plt.figure(figsize=[50,50], dpi=300)
+    sns.heatmap(confusionMatrix, annot=True, cmap="viridis", fmt="g")
     plt.show()

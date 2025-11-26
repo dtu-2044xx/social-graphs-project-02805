@@ -12,6 +12,7 @@ dependencies:
   - networkx
   - matplotlib
   - jupyter
+  - seaborn
 
   - requests
   - beautifulsoup4
