@@ -43,3 +43,7 @@ class APIResponse(BaseModel, Generic[PayloadType]):
     status: Literal["success", "error"]
     payload: PayloadType | None = None
     error: APIError | None = None
+
+class TagWithGameCountDTO(BaseModel):
+    tag_name: str
+    game_count: int

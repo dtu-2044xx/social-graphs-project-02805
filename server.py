@@ -62,6 +62,13 @@ def get_all_games():
     resp = APIResponse[List[GameDTO]](status="success", payload=all_games_dtos)
     return jsonify(resp.model_dump()), 200
 
+@app.route("/tag/all-with-game-count", methods=["GET"])
+def get_all_tags_with_game_count():
+    db = get_db()
+    all_tags_with_game_count = get_all_tags_with_game_count_from_db(db)
+    resp = APIResponse[List[TagWithGameCountDTO]](status="success", payload=all_tags_with_game_count)
+    return jsonify(resp.model_dump()), 200
+
 if __name__ == "__main__":
     init_db()
     app.run(host="0.0.0.0", port=5000, debug=True)

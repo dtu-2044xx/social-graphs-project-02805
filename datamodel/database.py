@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, Float, Table, Boolean, TypeDecorator, Text
+from sqlalchemy import Column, Integer, String, ForeignKey, Float, Table, Boolean, TypeDecorator, Text, func
 from sqlalchemy.orm import declarative_base, relationship, joinedload, selectinload, Session
 from datamodel.dto import *
 import json
@@ -201,3 +201,19 @@ def get_all_games_from_db(db: Session) -> List[GameDTO]:
     ).all()
     all_games_dtos = [game.to_dto().model_dump() for game in all_games]
     return all_games_dtos
+
+def get_all_tags_with_game_count_from_db(db: Session) -> List[TagWithGameCountDTO]:
+    query = (
+    db.query(
+        Tag.tag_name,
+        func.count(GameTag.game_id).label("game_count")
+    )
+    .join(Tag.games)
+    .group_by(Tag.tag_name)
+    .order_by(func.count(GameTag.game_id).desc())
+    )
+    resp: List[TagWithGameCountDTO] = []
+    rows = query.all()
+    for row in rows:
+        resp.append(TagWithGameCountDTO(tag_name=row.tag_name, game_count=row.game_count))
+    return resp
