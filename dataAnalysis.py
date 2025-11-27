@@ -57,3 +57,38 @@ def getTagCommunityMap(games: List[GameDTO], tagsWithGameCount: List[TagWithGame
                 break
     
     return communityMap
+
+def getTagCommunityMap3(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardBelowThreshold: float) -> TagCommunityMap:
+    totalGames = len(games)
+    idMap = dict()
+    for game in games:
+        idMap[game.steam_id] = game
+    
+    communityTags: List[str] = []
+    if tagsWithGameCount:
+        for tag in tagsWithGameCount:
+            if tag.game_count / totalGames < discardBelowThreshold:
+                communityTags.append(tag.tag_name)
+    
+    communityMap: TagCommunityMap = {}
+    for game in games:
+        sortedTags = sorted(game.tags, key=lambda x: x.vote_count, reverse=True)
+        sortedTags = [x for x in game.tags if x.tag_name in communityTags]
+        tagOccurenceMap = dict()
+        mltk = [idMap[x] for x in game.more_like_this if x in idMap.keys()]
+        for tag in sortedTags:
+            tagOccurenceMap[tag.tag_name] = 0
+            if tag.tag_name in communityTags:
+                for neighbour in mltk:
+                    if tag.tag_name in [t.tag_name for t in neighbour.tags]:
+                        tagOccurenceMap[tag.tag_name] +=1000000
+        if len(sortedTags) == 0:
+            toptag = "Slop"
+        else:
+            toptag = sorted(sortedTags,key= lambda x: tagOccurenceMap[x.tag_name]+x.vote_count/100,reverse=True)[0].tag_name
+        if toptag in communityMap.keys():
+            communityMap[toptag].append(game)
+        else:
+            communityMap[toptag] = [game]
+    return communityMap
+
