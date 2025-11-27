@@ -1,8 +1,9 @@
 import networkx as nx
 from datamodel.analysis import *
 from datamodel.dto import *
+from typing import Dict
 
-def nodeAnalysis(GCC: nx.Graph, printTop10: bool = False) -> NodeAnalysis:
+def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: TagCommunityMap, printTop10: bool = False) -> NodeAnalysis:
     totalDegSorted = sorted(GCC.degree(), reverse=True, key=lambda x: x[1])
     inDegreeSorted = sorted(GCC.in_degree,reverse=True,key=lambda x: x[1])
     outDegreeSorted = sorted(GCC.out_degree,reverse=True,key=lambda x: x[1])
@@ -14,9 +15,17 @@ def nodeAnalysis(GCC: nx.Graph, printTop10: bool = False) -> NodeAnalysis:
     eigenCentralityOutSorted = sorted(eigenCentralityOut.items(), key=lambda x: x[1], reverse=True)
 
     if printTop10:
-        print(f"{"Top 10 for":<11}{"Total-degree":<55}{"In-degree":<55}{"Out-degree":<55}{"Node-Bet-central":<55}{"Eigen-in":<55}{"Eigen-out":<55}")
+        print(f"{"Top 10 for":<11}{"In-degree":<55}{"Node-Bet-central":<55}{"Eigen-in":<55}{"Eigen-out":<55}")
         for i in range(10):
-            print(f"{i+1:<11}{f"{GCC.nodes[totalDegSorted[i][0]].get("title")} ({totalDegSorted[i][1]})":<55}{f"{GCC.nodes[inDegreeSorted[i][0]].get("title")} ({inDegreeSorted[i][1]})":<55}{f"{GCC.nodes[outDegreeSorted[i][0]].get("title")} ({outDegreeSorted[i][1]})":<55}{GCC.nodes[betCentralitySorted[i][0]].get("title"):<55}{GCC.nodes[eigenCentralityInSorted[i][0]].get("title"):<55}{GCC.nodes[eigenCentralityOutSorted[i][0]].get("title")}")
+            steamIDEigenIn = eigenCentralityInSorted[i][0]
+            steamIDEigenOut = eigenCentralityOutSorted[i][0]
+            for community, gameList in communityMap.items():
+                for game in gameList:
+                    if game.steam_id == steamIDEigenIn:
+                        commEigIn = community
+                    if game.steam_id == steamIDEigenOut:
+                        commEigOut = community
+            print(f"{i+1:<11}{f"{gameDict[inDegreeSorted[i][0]].title} ({inDegreeSorted[i][1]})":<55}{gameDict[betCentralitySorted[i][0]].title:<55}{f"{gameDict[eigenCentralityInSorted[i][0]].title} ({commEigIn})":<55}{f"{gameDict[eigenCentralityOutSorted[i][0]].title} ({commEigOut})"}")
   
     return NodeAnalysis(
         totalDegSorted=totalDegSorted,

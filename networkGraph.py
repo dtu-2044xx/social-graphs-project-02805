@@ -2,7 +2,7 @@ import networkx as nx
 import matplotlib.pyplot as plt
 from datamodel.dto import *
 from datamodel.analysis import *
-from typing import List
+from typing import List, Set
 import pandas as pd
 import seaborn as sns
 
@@ -19,7 +19,7 @@ def createDiGraph(games: List[GameDTO]) -> nx.DiGraph:
     
     return G
 
-def drawDiGraph(G: nx.DiGraph):
+def drawDiGraph(G: nx.DiGraph, partitionSets: List[Set[int]] | None = None):
     inDegrees = dict(G.in_degree())
     NODE_SIZE_BASE = 100
     NODE_SIZE_SCALING = 200
@@ -37,7 +37,14 @@ def drawDiGraph(G: nx.DiGraph):
         seed=7
     )
 
-    nx.draw_networkx_nodes(G, pos, node_size=nodeSizes, node_color='skyblue', alpha=0.8)
+    if partitionSets:
+        nodeToPartIdx = {}
+        for i, part in enumerate(partitionSets):
+            for node in part:
+                nodeToPartIdx[node] = i
+    cmap = plt.cm.get_cmap("viridis", len(partitionSets))
+
+    nx.draw_networkx_nodes(G, pos, node_size=nodeSizes, node_color=[nodeToPartIdx[node] for node in G.nodes()], alpha=0.8, cmap=cmap)
 
     nx.draw_networkx_edges(G, pos, width=0.5, alpha=0.4, edge_color='gray', arrows=True, arrowsize=10)
 
@@ -113,8 +120,7 @@ def drawBackbone(G: nx.Graph | nx.DiGraph):
     print("Amount of nodes:", backboneGF.number_of_nodes())
     print("Amount of edges:", backboneGF.number_of_edges())
 
-def drawLouvainHeatmap(GCC: nx.Graph, communityMap: TagCommunityMap):
-    lvc = nx.community.louvain_communities(GCC)
+def drawLouvainHeatmap(GCC: nx.Graph, communityMap: TagCommunityMap, lvc):
     gameToLouvain = {}
     for i, communitySet in enumerate(lvc):
         communityName = f"Louvain_{i}"
