@@ -92,3 +92,21 @@ def getTagCommunityMap3(games: List[GameDTO], tagsWithGameCount: List[TagWithGam
             communityMap[toptag] = [game]
     return communityMap
 
+def gameAverageReviewSentiment(game:GameDTO):
+    sentiments = [x.sentiment_score for x in game.review_sentiments]
+    return sum(sentiments)/len(sentiments)
+def toSentimentsBoxPlotData(games:List[GameDTO]):
+    games2 = [game for game in games if len(game.review_sentiments) >0]
+    titles = [game.title for game in games2]
+    sentiments = [[review.sentiment_score for review in game.review_sentiments] for game in games2]
+    return titles, sentiments
+def gamesAverageReviewSentiment(games:List[GameDTO]):
+    try:
+        games2 = [game for game in games if len(game.review_sentiments) >0]
+        total = sum([gameAverageReviewSentiment(game) for game in games2])
+        a = len(games2)
+        return total/a
+    except:
+        return -1
+def toPartition(communities):
+    return [set([game.steam_id for game in x]) for x in communities]
