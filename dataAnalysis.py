@@ -2,6 +2,8 @@ import networkx as nx
 from datamodel.analysis import *
 from datamodel.dto import *
 from typing import Dict
+from collections import Counter
+import matplotlib.pyplot as plt
 
 def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: TagCommunityMap, topX: int, printRes: bool = False) -> NodeAnalysis:
     totalDegSorted = sorted(GCC.degree(), reverse=True, key=lambda x: x[1])
@@ -123,3 +125,16 @@ def gamesAverageLongDescriptionSentiment(games: List[GameDTO]):
     if len(sentiments) == 0:
         return -1
     return sum(sentiments)/len(sentiments)
+
+def drawReleaseYearBarChart(games: List[GameDTO]):
+    releaseYears = [game.release_year for game in games if game.release_year != 0]
+    yearCounts = Counter(releaseYears)
+    sortedYears = sorted(yearCounts.items())
+    years, counts = zip(*sortedYears)
+
+    plt.figure(figsize=[20,10])
+    plt.bar(years, counts)
+    plt.xticks(years)
+    plt.xlabel("Release year")
+    plt.ylabel("Amount of games")
+    plt.show()
