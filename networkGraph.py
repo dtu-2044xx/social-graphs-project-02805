@@ -5,6 +5,7 @@ from datamodel.analysis import *
 from typing import List, Set
 import pandas as pd
 import seaborn as sns
+from collections import defaultdict
 
 def createDiGraph(games: List[GameDTO]) -> nx.DiGraph:
     G = nx.DiGraph()
@@ -148,4 +149,104 @@ def drawLouvainHeatmap(GCC: nx.Graph, communityMap: TagCommunityMap, lvc):
 
     plt.figure(figsize=[50,50], dpi=300)
     sns.heatmap(confusionMatrix, annot=True, cmap="viridis", fmt="g")
+    plt.show()
+
+def drawTagCommunityBackbone(G: nx.DiGraph, lvc):
+    lG = nx.Graph()
+    gameToLouvain = {}
+    for i, comm in enumerate(lvc):
+        lG.add_node(i, size=len(comm))
+        for steamID in comm:
+            gameToLouvain[steamID] = i
+    
+    interCommEdges = defaultdict(int)
+    for u, v in G.edges():
+        uComm = gameToLouvain.get(u)
+        vComm = gameToLouvain.get(v)
+
+        if uComm is not None and vComm is not None and uComm != vComm:
+            edgePair = tuple(sorted((uComm, vComm)))
+            interCommEdges[edgePair] += 1
+    
+    for (comm1, comm2), weight in interCommEdges.items():
+        lG.add_edge(comm1, comm2, weight=weight)
+    
+    plt.figure(figsize=[15,15])
+    pos = nx.forceatlas2_layout(
+        lG,
+        max_iter=500,
+        scaling_ratio=2.0,
+        gravity=1.0,
+        strong_gravity=True,
+        seed=7
+    )
+    nodeSizes = [lG.nodes[node]["size"]*100 for node in lG.nodes()]
+    edgeWeights = [lG.edges[edge]["weight"] for edge in lG.edges()]
+    edgeWeightsScaled = [w * 0.1 for w in edgeWeights]
+    commCount = lG.number_of_nodes()
+    cmap = plt.colormaps["tab20"]
+    nodeColors = [cmap(i) for i in range(commCount)]
+    nodeLabels = {node: f"Louvain_{node}" for node in lG.nodes()}
+
+    nx.draw_networkx_nodes(lG, pos, node_size=nodeSizes, node_color=nodeColors, alpha=0.9)
+    nx.draw_networkx_edges(lG, pos, width=edgeWeightsScaled, alpha=0.5, edge_color="gray")
+    nx.draw_networkx_labels(lG, pos, labels=nodeLabels, font_size=10, font_color="black")
+
+    plt.axis("off")
+    plt.show()
+
+def drawTagCommunityBackbone(G: nx.DiGraph, communities: TagCommunityMap):
+    lG = nx.Graph()
+    gameToCommunity = {}
+    for i, comm in communities.items():
+        lG.add_node(i, size=len(comm))
+        for game in comm:
+            gameToCommunity[game.steam_id] = i
+    
+    interCommEdges = defaultdict(int)
+    for u, v in G.edges():
+        uComm = gameToCommunity.get(u)
+        vComm = gameToCommunity.get(v)
+
+        if uComm is not None and vComm is not None and uComm != vComm:
+            edgePair = tuple(sorted((uComm, vComm)))
+            interCommEdges[edgePair] += 1
+
+    for (comm1, comm2), weight in interCommEdges.items():
+        lG.add_edge(comm1, comm2, weight=weight)
+    
+    backboneG = lG.copy()
+    edgesToRemove = [
+        (u, v) for u, v, weight in backboneG.edges(data="weight")
+        if weight < 15
+    ]
+    backboneG.remove_edges_from(edgesToRemove)
+    isolatedNodes = list(nx.isolates(backboneG))
+    backboneG.remove_nodes_from(isolatedNodes)
+
+    plt.figure(figsize=[15,15])
+    pos = nx.forceatlas2_layout(
+        backboneG,
+        max_iter=500,
+        scaling_ratio=2.0,
+        gravity=1.0,
+        strong_gravity=True,
+        seed=7
+    )
+    
+    commDegress = dict(backboneG.degree(weight="weight"))
+    nodeSizes = [commDegress.get(node, 0) * 10 for node in backboneG.nodes()]
+    commSizes = [backboneG.nodes[node]["size"] for node in backboneG.nodes()]
+    edgeWeights = [backboneG.edges[edge]["weight"] for edge in backboneG.edges()]
+    edgeWeightsScaled = [w * 0.2 for w in edgeWeights]
+    nodeLabels = {node:f"{node}" for node in backboneG.nodes()}
+
+    drawnNodes = nx.draw_networkx_nodes(backboneG, pos, node_size=nodeSizes, node_color=commSizes, cmap=plt.cm.tab20, alpha=0.9)
+    nx.draw_networkx_edges(backboneG, pos, width=edgeWeightsScaled, alpha=0.5, edge_color="gray")
+    nx.draw_networkx_labels(backboneG, pos, labels=nodeLabels, font_size=7, font_color="black")
+
+    cbar = plt.colorbar(drawnNodes)
+    cbar.set_label("Number of games in community")
+
+    plt.axis("off")
     plt.show()
