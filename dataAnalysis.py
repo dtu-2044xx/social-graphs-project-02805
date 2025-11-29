@@ -110,3 +110,13 @@ def gamesAverageReviewSentiment(games:List[GameDTO]):
         return -1
 def toPartition(communities):
     return [set([game.steam_id for game in x]) for x in communities]
+def gamesAverageShortDescriptionSentiment(games: List[GameDTO]):
+    sentiments = [game.short_desc_sentiment for game in games if game.short_desc_sentiment > 0]
+    if len(sentiments) == 0:
+        return -1
+    return sum(sentiments)/len(sentiments)
+def gamesAverageLongDescriptionSentiment(games: List[GameDTO]):
+    sentiments = [game.long_desc_sentiment for game in games if game.long_desc_sentiment > 0]
+    if len(sentiments) == 0:
+        return -1
+    return sum(sentiments)/len(sentiments)
