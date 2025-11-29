@@ -3,7 +3,7 @@ from datamodel.analysis import *
 from datamodel.dto import *
 from typing import Dict
 
-def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: TagCommunityMap, printTop10: bool = False) -> NodeAnalysis:
+def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: TagCommunityMap, topX: int, printRes: bool = False) -> NodeAnalysis:
     totalDegSorted = sorted(GCC.degree(), reverse=True, key=lambda x: x[1])
     inDegreeSorted = sorted(GCC.in_degree,reverse=True,key=lambda x: x[1])
     outDegreeSorted = sorted(GCC.out_degree,reverse=True,key=lambda x: x[1])
@@ -14,18 +14,21 @@ def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: TagC
     eigenCentralityOut = nx.eigenvector_centrality(GCC.reverse(), max_iter=1000, tol=1e-6)
     eigenCentralityOutSorted = sorted(eigenCentralityOut.items(), key=lambda x: x[1], reverse=True)
 
-    if printTop10:
-        print(f"{"Top 10 for":<11}{"In-degree":<55}{"Node-Bet-central":<55}{"Eigen-in":<55}{"Eigen-out":<55}")
-        for i in range(10):
+    if printRes:
+        print(f"{f"Top {topX} for":<11}{"In-degree":<55}{"Node-Bet-central":<65}{"Eigen-in":<70}{"Eigen-out"}")
+        for i in range(topX):
             steamIDEigenIn = eigenCentralityInSorted[i][0]
             steamIDEigenOut = eigenCentralityOutSorted[i][0]
+            steamIDBetCent = betCentralitySorted[i][0]
             for community, gameList in communityMap.items():
                 for game in gameList:
                     if game.steam_id == steamIDEigenIn:
                         commEigIn = community
                     if game.steam_id == steamIDEigenOut:
                         commEigOut = community
-            print(f"{i+1:<11}{f"{gameDict[inDegreeSorted[i][0]].title} ({inDegreeSorted[i][1]})":<55}{gameDict[betCentralitySorted[i][0]].title:<55}{f"{gameDict[eigenCentralityInSorted[i][0]].title} ({commEigIn})":<55}{f"{gameDict[eigenCentralityOutSorted[i][0]].title} ({commEigOut})"}")
+                    if game.steam_id == steamIDBetCent:
+                        commBetCent = community
+            print(f"{i+1:<11}{f"{gameDict[inDegreeSorted[i][0]].title} ({inDegreeSorted[i][1]})":<55}{f"{gameDict[betCentralitySorted[i][0]].title} ({commBetCent})":<65}{f"{gameDict[eigenCentralityInSorted[i][0]].title} ({commEigIn})":<70}{f"{gameDict[eigenCentralityOutSorted[i][0]].title} ({commEigOut})"}")
   
     return NodeAnalysis(
         totalDegSorted=totalDegSorted,
