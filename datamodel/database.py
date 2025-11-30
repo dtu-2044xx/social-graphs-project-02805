@@ -199,7 +199,7 @@ def get_all_games_from_db(db: Session) -> List[GameDTO]:
         selectinload(Game.publishers),
         joinedload(Game.review_sentiments),
     ).all()
-    all_games_dtos = [game.to_dto().model_dump() for game in all_games]
+    all_games_dtos = [game.to_dto() for game in all_games]
     return all_games_dtos
 
 def get_all_tags_with_game_count_from_db(db: Session) -> List[TagWithGameCountDTO]:
