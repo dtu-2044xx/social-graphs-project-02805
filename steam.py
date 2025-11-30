@@ -94,11 +94,13 @@ def get_dto_from_steam(steamid) -> GameDTO:
         publishers = details.get("publishers", "Unknown")
         releaseYear = 0
         if "release_date" in details:
-            if "date" in details["release_date"] and len(details["release_date"]["date"]) != 0:
-                releaseYear = datetime.strptime(details["release_date"]["date"], "%d %b, %Y").year
-            elif "coming_soon" in details:
-                if details["coming_soon"] == True:
+            if "coming_soon" in details["release_date"] and details["release_date"]["coming_soon"] == True:
                     releaseYear = 1
+            elif "date" in details["release_date"] and len(details["release_date"]["date"]) != 0:
+                    try:
+                        releaseYear = datetime.strptime(details["release_date"]["date"], "%d %b, %Y").year
+                    except:
+                        releaseYear = 2
             
     return GameDTO(
         steam_id=steamid,
