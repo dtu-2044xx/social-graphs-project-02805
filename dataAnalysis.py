@@ -138,3 +138,23 @@ def drawReleaseYearBarChart(games: List[GameDTO]):
     plt.xlabel("Release year")
     plt.ylabel("Amount of games")
     plt.show()
+
+def generateCommunityInDegreeMatrix(communityMap:Dict[str,GameDTO]):
+    reversecommunitymap2 = dict()
+    for community in communityMap.keys():
+        for game in communityMap[community]:
+            reversecommunitymap2[game.steam_id]=community
+    communitymatrix = dict()
+    for community in communityMap.keys():
+        for game in communityMap[community]:
+            for mlt in game.more_like_this:
+                if mlt not in reversecommunitymap2.keys():
+                    continue
+                pointedcommunity = reversecommunitymap2[mlt]
+                if pointedcommunity not in communitymatrix.keys():
+                    communitymatrix[pointedcommunity] = dict()
+                if community not in communitymatrix[pointedcommunity].keys():
+                    communitymatrix[pointedcommunity][community] =1
+                else:
+                    communitymatrix[pointedcommunity][community] += 1
+    return communitymatrix

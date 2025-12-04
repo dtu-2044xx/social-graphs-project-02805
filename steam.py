@@ -4,6 +4,8 @@ from datamodel.dto import *
 from sentimentCalc import calculateSentimentOfText
 from typing import Tuple, List
 from datetime import datetime
+from client import get_all_games
+
 
 def get_dto_from_steam(steamid) -> GameDTO:
     id = str(steamid)
@@ -121,11 +123,17 @@ def get_dto_from_steam(steamid) -> GameDTO:
     )
 
 
-def BFS_from_IDs(steamids: List[int], max: int, progressPrint: bool = False) -> Tuple[List[GameDTO], List[int]]:
+def BFS_from_IDs(steamids: List[int], max: int, progressPrint: bool = False, initChecked:List[int] = None) -> Tuple[List[GameDTO], List[int]]:
     checked = set(steamids)
+    offset = 0
+    if initChecked != None:
+        checked = checked.union(initChecked)
+        offset = len(initChecked)
     dtos = []
     rejects = []
     while len(steamids) > 0:
+        if(len(dtos)+offset>=max):
+            return dtos,rejects.extend(steamids)
         if progressPrint and len(dtos) % 10 == 0:
             print(f"{len(dtos)} out of {max} found")
         id = steamids.pop(0)
@@ -142,3 +150,16 @@ def BFS_from_IDs(steamids: List[int], max: int, progressPrint: bool = False) -> 
     if progressPrint:
         print(f"{len(dtos)} out of {max} found")
     return (dtos,rejects)
+
+def extendDataSet(number:int):
+    games = get_all_games(True)
+    if games != None:
+        existingIDs = [g.steam_id for g in games]
+        continuepoints = set()
+        for g in games:
+            for mlt in g.more_like_this:
+                if mlt not in existingIDs:
+                    continuepoints.add(mlt)
+        if continuepoints ==[]:
+            return None
+        return BFS_from_IDs(list(continuepoints),number+len(existingIDs),False,existingIDs)
