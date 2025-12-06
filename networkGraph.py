@@ -8,6 +8,7 @@ import seaborn as sns
 from collections import defaultdict
 from pydantic import BaseModel
 import plotly.graph_objects as go
+import matplotlib.colors as mcol
 
 class GraphDrawOptions(BaseModel):
     nodeSizes: bool
@@ -28,10 +29,10 @@ def createDiGraph(games: List[GameDTO]) -> nx.DiGraph:
     
     return G
 
-def drawDiGraph(G: nx.DiGraph, options: GraphDrawOptions, partitionSets: List[Set[int]] | None = None):
+def drawDiGraph(G: nx.DiGraph, options: GraphDrawOptions, sameColorNodes: List[int] | None = None):
     inDegrees = dict(G.in_degree())
     NODE_SIZE_BASE = 100
-    NODE_SIZE_SCALING = 200
+    NODE_SIZE_SCALING = 100
     nodeSizes = [NODE_SIZE_BASE + (inDegrees.get(node, 0) if options.nodeSizes else 1) * NODE_SIZE_SCALING for node in G.nodes()]
 
     labels = {node: data["title"] for node, data in G.nodes(data=True)}
@@ -46,17 +47,19 @@ def drawDiGraph(G: nx.DiGraph, options: GraphDrawOptions, partitionSets: List[Se
         seed=7
     )
 
-    if partitionSets:
-        nodeToPartIdx = {}
-        for i, part in enumerate(partitionSets):
-            for node in part:
-                nodeToPartIdx[node] = i
-    cmap = plt.cm.get_cmap("tab20", len(partitionSets))
+    nodes = list(G.nodes())
+    cmap = plt.cm.viridis
+    norm = plt.Normalize(vmin=0, vmax=len(nodes)-1)
+    nodesColors = [
+        "salmon" if node in sameColorNodes else cmap(norm(idx))
+        for idx, node in enumerate(nodes)
+    ]
 
     nx.draw_networkx_nodes(G, pos, 
-                           node_size=nodeSizes,
-                           node_color=[nodeToPartIdx[node] for node in G.nodes()] if options.nodeColors else None, 
-                           alpha=0.8, cmap=cmap)
+        node_size=nodeSizes,
+        node_color=nodesColors if options.nodeColors else None, 
+        alpha=0.8
+    )
 
     if options.edges:
         nx.draw_networkx_edges(G, pos, width=0.5, alpha=0.4, edge_color='gray', arrows=True, arrowsize=10)
@@ -64,8 +67,8 @@ def drawDiGraph(G: nx.DiGraph, options: GraphDrawOptions, partitionSets: List[Se
     if options.nodeLabels:
         nx.draw_networkx_labels(G, pos, labels=labels, font_size=10, font_color='black')
 
-    plt.title("Steam Games linkage", fontsize=24)
     plt.axis('off')
+    plt.savefig("./figures/full-graph.pdf", format="pdf", bbox_inches="tight")
     plt.show()
 
 def drawBackbone(G: nx.Graph | nx.DiGraph):
@@ -281,7 +284,7 @@ def drawTagCommunityBackbone(G: nx.DiGraph, communities: CommunityMap, weightThr
         backboneG,
         max_iter=500,
         scaling_ratio=2.0,
-        gravity=1.0,
+        gravity=5,
         strong_gravity=True,
         seed=7
     )
@@ -301,4 +304,5 @@ def drawTagCommunityBackbone(G: nx.DiGraph, communities: CommunityMap, weightThr
     cbar.set_label("Number of games in community")
 
     plt.axis("off")
+    plt.savefig("./figures/community-backbone.pdf", format="pdf", bbox_inches="tight")
     plt.show()

@@ -226,12 +226,11 @@ def powerlawFitForArrayOfInts(numbers: List[int]):
     fit = powerlaw.Fit(numbers, discrete=True)
     print(f"Alpha (Gamma): {fit.alpha}")
 
-    plt.figure(figsize=[15,15])
-    sns.histplot(numbers, bins=range(max(numbers)+2), color="skyblue", edgecolor="black")
-    plt.title("In-degree distribution of GCC")
-    plt.xlabel("In-degree")
-    plt.ylabel("Frequency")
-    plt.show()
+    #plt.figure(figsize=[15,15])
+    #sns.histplot(numbers, bins=range(max(numbers)+2), color="skyblue", edgecolor="black")
+    #plt.title("In-degree distribution of GCC")
+    #plt.xlabel("In-degree")
+    #plt.ylabel("Frequency")
 
     degreeCounts = {}
     for degree in numbers:
@@ -240,16 +239,25 @@ def powerlawFitForArrayOfInts(numbers: List[int]):
     x = list(degreeCounts.keys())
     y = list(degreeCounts.values())
 
+    #plt.figure(figsize=[15,15])
+    #sns.scatterplot(x=x, y=y, s=60, color="skyblue", edgecolor="black")
+    #plt.xscale("log")
+    #plt.yscale("log")
+    #plt.title("Count of In-degrees from GCC")
+    #plt.xlabel("In-degree")
+    #plt.ylabel("Frequency")
+
+    values, counts = np.unique(numbers, return_counts=True)
+    ccdf = np.cumsum(counts[::-1])[::-1] / sum(counts)
     plt.figure(figsize=[15,15])
-    sns.scatterplot(x=x, y=y, s=60, color="skyblue", edgecolor="black")
-    plt.xscale("log")
-    plt.yscale("log")
-    plt.title("Count of In-degrees from GCC")
-    plt.xlabel("In-degree")
-    plt.ylabel("Frequency")
+    plt.loglog(values, ccdf, marker="o", linestyle="none")
+    plt.xlabel("In-degree k")
+    plt.ylabel("P(K >= k)")
+    plt.title("CCDF of in-degree distribution")
+    plt.savefig("./figures/ccdf-gcc.pdf", format="pdf", bbox_inches="tight")
     plt.show()
 
-def gammaForCommunities(gcc: nx.Graph, communityMap: CommunityMap, steamIDToGame: dict[int, GameDTO], plotHist: bool = False):
+def gammaForCommunities(gcc: nx.Graph, communityMap: CommunityMap, steamIDToGame: dict[int, GameDTO], plotHist: bool = False) -> Dict[str, float]:
     alphaGammas: Dict[str, float] = {}
     for tagComm, gameList in communityMap.items():
         GComm = gcc.subgraph([game.steam_id for game in gameList])
@@ -260,9 +268,25 @@ def gammaForCommunities(gcc: nx.Graph, communityMap: CommunityMap, steamIDToGame
             alphaGammas[tagComm] = fit.alpha
     
     if plotHist:
-        plt.figure()
-        plt.hist(alphaGammas.values(), bins=range(0,15))
+        plt.figure(figsize=[15,15])
+        plt.hist(alphaGammas.values(), bins=range(0,15), rwidth=0.9)
         plt.xticks(range(0,15))
-        plt.xlabel("Alpha (Gamma) value")
-        plt.ylabel("Frequency")
+        plt.xlabel("\u03B3") # Unicode for little gamma
+        plt.ylabel("Frequency across community subgraphs")
+        plt.savefig("./figures/gamma-distribution.pdf", format="pdf", bbox_inches="tight")
         plt.show()  
+    
+    return alphaGammas
+
+def gammaValuesAndSizeRelationPlot(gammaData: Dict[str, float], community: CommunityMap):
+    x = []
+    y = []
+    for comm, gamma in dict(sorted(gammaData.items(), key=lambda x: x[1])).items():
+        x.append(len(community.communityMap[comm]))
+        y.append(gamma)
+        print(f"{comm} of size {len(community.communityMap[comm])} has gamma = {gamma}")
+    plt.figure()
+    plt.scatter(x,y)
+    plt.xlabel("Community size")
+    plt.ylabel("Alpha (Gamma) value")
+    plt.show()
