@@ -81,11 +81,17 @@ def get_all_tags_with_game_count(local: bool) -> List[TagWithGameCountDTO] | Non
         else:
             return responseData.payload
 
-def init_db():
+def init_db(reset: bool):
     if not os.path.exists(DB_FILE):
         print("Database file not found... creating it")
         Base.metadata.create_all(engine)
         print("Database created")
+    elif reset:
+        print("Resetting database")
+        Base.metadata.drop_all(engine)
+        Base.metadata.create_all(engine)
+        print("Database reset")
+
 
 def get_db() -> SQLAlchemySession:
     return Session()

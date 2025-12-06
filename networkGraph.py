@@ -1,11 +1,19 @@
 import networkx as nx
 import matplotlib.pyplot as plt
 from datamodel.dto import *
-from datamodel.analysis import *
+from dataAnalysis import *
 from typing import List, Set
 import pandas as pd
 import seaborn as sns
 from collections import defaultdict
+from pydantic import BaseModel
+import plotly.graph_objects as go
+
+class GraphDrawOptions(BaseModel):
+    nodeSizes: bool
+    nodeColors: bool
+    nodeLabels: bool
+    edges: bool
 
 def createDiGraph(games: List[GameDTO]) -> nx.DiGraph:
     G = nx.DiGraph()
@@ -20,11 +28,11 @@ def createDiGraph(games: List[GameDTO]) -> nx.DiGraph:
     
     return G
 
-def drawDiGraph(G: nx.DiGraph, partitionSets: List[Set[int]] | None = None):
+def drawDiGraph(G: nx.DiGraph, options: GraphDrawOptions, partitionSets: List[Set[int]] | None = None):
     inDegrees = dict(G.in_degree())
     NODE_SIZE_BASE = 100
     NODE_SIZE_SCALING = 200
-    nodeSizes = [NODE_SIZE_BASE + inDegrees.get(node, 0) * NODE_SIZE_SCALING for node in G.nodes()]
+    nodeSizes = [NODE_SIZE_BASE + (inDegrees.get(node, 0) if options.nodeSizes else 1) * NODE_SIZE_SCALING for node in G.nodes()]
 
     labels = {node: data["title"] for node, data in G.nodes(data=True)}
 
@@ -43,13 +51,18 @@ def drawDiGraph(G: nx.DiGraph, partitionSets: List[Set[int]] | None = None):
         for i, part in enumerate(partitionSets):
             for node in part:
                 nodeToPartIdx[node] = i
-    cmap = plt.cm.get_cmap("viridis", len(partitionSets))
+    cmap = plt.cm.get_cmap("tab20", len(partitionSets))
 
-    nx.draw_networkx_nodes(G, pos, node_size=nodeSizes, node_color=[nodeToPartIdx[node] for node in G.nodes()], alpha=0.8, cmap=cmap)
+    nx.draw_networkx_nodes(G, pos, 
+                           node_size=nodeSizes,
+                           node_color=[nodeToPartIdx[node] for node in G.nodes()] if options.nodeColors else None, 
+                           alpha=0.8, cmap=cmap)
 
-    nx.draw_networkx_edges(G, pos, width=0.5, alpha=0.4, edge_color='gray', arrows=True, arrowsize=10)
+    if options.edges:
+        nx.draw_networkx_edges(G, pos, width=0.5, alpha=0.4, edge_color='gray', arrows=True, arrowsize=10)
 
-    nx.draw_networkx_labels(G, pos, labels=labels, font_size=10, font_color='black')
+    if options.nodeLabels:
+        nx.draw_networkx_labels(G, pos, labels=labels, font_size=10, font_color='black')
 
     plt.title("Steam Games linkage", fontsize=24)
     plt.axis('off')
@@ -121,35 +134,74 @@ def drawBackbone(G: nx.Graph | nx.DiGraph):
     print("Amount of nodes:", backboneGF.number_of_nodes())
     print("Amount of edges:", backboneGF.number_of_edges())
 
-def drawLouvainHeatmap(GCC: nx.Graph, communityMap: TagCommunityMap, lvc):
-    gameToLouvain = {}
-    for i, communitySet in enumerate(lvc):
-        communityName = f"Louvain_{i}"
-        for steamID in communitySet:
-            gameToLouvain[steamID] = communityName
-
-    gameToTag = {}
-    for tagName, gameList in communityMap.items():
+def communitySankeyFlow(gcc: nx.Graph, communityMap1: CommunityMap, communityMap2: CommunityMap, printConfusionMatrix: bool = False):
+    gameToTag1 = {}
+    for tagName, gameList in communityMap1.items():
         for game in gameList:
-            gameToTag[game.steam_id] = tagName
+            gameToTag1[game.steam_id] = tagName
+    
+    gameToTag2 = {}
+    for tagName, gameList in communityMap2.items():
+        for game in gameList:
+            gameToTag2[game.steam_id] = tagName
 
     comparisonData = []
-    for steamID in GCC.nodes():
+    for steamID in gcc.nodes():
         comparisonData.append({
             "steam_id": steamID,
-            "louvain_community": gameToLouvain.get(steamID, "N/A"),
-            "tag_community": gameToTag.get(steamID, "N/A")
+            "community1": gameToTag1.get(steamID, "N/A"),
+            "community2": gameToTag2.get(steamID, "N/A"),
         })
     dfComparison = pd.DataFrame(comparisonData)
 
     confusionMatrix = pd.crosstab(
-        dfComparison["louvain_community"],
-        dfComparison["tag_community"],
+        dfComparison["community1"],
+        dfComparison["community2"],
     )
+    top10 = confusionMatrix.stack().sort_values(ascending=False).head(25)
+    comm1Sizes = dfComparison["community1"].value_counts()
+    comm2Sizes = dfComparison["community2"].value_counts()
+    result = top10.reset_index()
+    result.columns = ["community1", "community2", "overlap"]
+    result["size_community1"] = result["community1"].map(comm1Sizes)
+    result["size_community2"] = result["community2"].map(comm2Sizes)
+    if printConfusionMatrix:
+        print(result)
 
-    plt.figure(figsize=[50,50], dpi=300)
-    sns.heatmap(confusionMatrix, annot=True, cmap="viridis", fmt="g")
-    plt.show()
+    labels1 = list(confusionMatrix.index)
+    labels2 = list(confusionMatrix.columns)
+    labels = labels1 + labels2
+    sources = []
+    targets = []
+    values = []
+    for comm1 in confusionMatrix.index:
+        for comm2 in confusionMatrix.columns:
+            val = confusionMatrix.loc[comm1, comm2]
+            if val > 0:
+                sources.append(labels.index(comm1))
+                targets.append(len(labels1) + labels2.index(comm2))
+                values.append(val)
+    
+    fig = go.Figure(data=[go.Sankey(
+        node=dict(
+            pad=15,
+            thickness=20,
+            line=dict(color="black", width=0.5),
+            label=labels
+        ),
+        link = dict(
+            source=sources,
+            target=targets,
+            value=values
+        )
+    )])
+    fig.update_layout(
+        title_text="Community overlap",
+        font_size=12,
+        width=1000,
+        height=3000,
+    )
+    fig.show()
 
 def drawTagCommunityBackbone(G: nx.DiGraph, lvc):
     lG = nx.Graph()
@@ -195,7 +247,7 @@ def drawTagCommunityBackbone(G: nx.DiGraph, lvc):
     plt.axis("off")
     plt.show()
 
-def drawTagCommunityBackbone(G: nx.DiGraph, communities: TagCommunityMap):
+def drawTagCommunityBackbone(G: nx.DiGraph, communities: CommunityMap, weightThreshold: int):
     lG = nx.Graph()
     gameToCommunity = {}
     for i, comm in communities.items():
@@ -218,7 +270,7 @@ def drawTagCommunityBackbone(G: nx.DiGraph, communities: TagCommunityMap):
     backboneG = lG.copy()
     edgesToRemove = [
         (u, v) for u, v, weight in backboneG.edges(data="weight")
-        if weight < 15
+        if weight < weightThreshold
     ]
     backboneG.remove_edges_from(edgesToRemove)
     isolatedNodes = list(nx.isolates(backboneG))

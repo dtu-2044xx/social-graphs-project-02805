@@ -1,24 +1,62 @@
 import networkx as nx
-from datamodel.analysis import *
 from datamodel.dto import *
-from typing import Dict
+from typing import Dict, List, Set, Tuple
 from collections import Counter
 import matplotlib.pyplot as plt
+import powerlaw
+import seaborn as sns
+import numpy as np
+from pydantic import BaseModel
 
-def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: TagCommunityMap, topX: int, printRes: bool = False) -> NodeAnalysis:
+class NodeAnalysis(BaseModel):
+    # Tuple with node name (steam id) and count
+    totalDegSorted: List[Tuple[int, int]]
+    inDegreeSorted: List[Tuple[int, int]]
+    outDegreeSorted: List[Tuple[int, int]]
+    betCentralitySorted: List[Tuple[int, float]]
+    eigenCentralityInSorted: List[Tuple[int, float]]
+    eigenCentralityOutSorted: List[Tuple[int, float]]
+
+CommunityMap = Dict[str, List[GameDTO]]
+
+class CommunityData(BaseModel):
+    communityMap: CommunityMap
+    nodeAnalysis: NodeAnalysis
+    steamIDPartitions: List[Set[int]]
+    modularityScore: float
+
+    def __init__(self, communityMap: CommunityMap, gcc: nx.Graph, steamIDToGame: Dict[int, GameDTO]):
+        na = nodeAnalysis(gcc, steamIDToGame, communityMap)
+        steamIDPartitions = [set([game.steam_id for game in games if game.steam_id in list(gcc.nodes())]) for games in communityMap.values()]
+        modularityScore = nx.algorithms.community.modularity(gcc, steamIDPartitions)
+        super().__init__(
+            communityMap=communityMap,
+            nodeAnalysis=NodeAnalysis(
+                totalDegSorted=na.totalDegSorted,
+                inDegreeSorted=na.inDegreeSorted,
+                outDegreeSorted=na.outDegreeSorted,
+                betCentralitySorted=na.betCentralitySorted,
+                eigenCentralityInSorted=na.eigenCentralityInSorted,
+                eigenCentralityOutSorted=na.eigenCentralityOutSorted
+            ),
+            steamIDPartitions=steamIDPartitions,
+            modularityScore=modularityScore,
+        )
+
+def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: CommunityMap, printTopX: int = 0) -> NodeAnalysis:
     totalDegSorted = sorted(GCC.degree(), reverse=True, key=lambda x: x[1])
     inDegreeSorted = sorted(GCC.in_degree,reverse=True,key=lambda x: x[1])
     outDegreeSorted = sorted(GCC.out_degree,reverse=True,key=lambda x: x[1])
     betCentrality = nx.betweenness_centrality(GCC, normalized=True)
     betCentralitySorted = sorted(betCentrality.items(), key=lambda x: x[1], reverse=True)
-    eigenCentrality = nx.eigenvector_centrality(GCC, max_iter=1000, tol=1e-6)
+    eigenCentrality = nx.eigenvector_centrality(GCC, max_iter=2000, tol=1e-6)
     eigenCentralityInSorted = sorted(eigenCentrality.items(), key=lambda x: x[1], reverse=True)
-    eigenCentralityOut = nx.eigenvector_centrality(GCC.reverse(), max_iter=1000, tol=1e-6)
+    eigenCentralityOut = nx.eigenvector_centrality(GCC.reverse(), max_iter=2000, tol=1e-6)
     eigenCentralityOutSorted = sorted(eigenCentralityOut.items(), key=lambda x: x[1], reverse=True)
 
-    if printRes:
-        print(f"{f"Top {topX} for":<11}{"In-degree":<55}{"Node-Bet-central":<65}{"Eigen-in":<70}{"Eigen-out"}")
-        for i in range(topX):
+    if printTopX > 0:
+        print(f"{f"Top {printTopX} for":<11}{"In-degree":<55}{"Node-Bet-central":<65}{"Eigen-in":<70}{"Eigen-out"}")
+        for i in range(printTopX):
             steamIDEigenIn = eigenCentralityInSorted[i][0]
             steamIDEigenOut = eigenCentralityOutSorted[i][0]
             steamIDBetCent = betCentralitySorted[i][0]
@@ -41,7 +79,7 @@ def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: TagC
         eigenCentralityOutSorted=eigenCentralityOutSorted
     )
 
-def getTagCommunityMap(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardBelowThreshold: float) -> TagCommunityMap:
+def getTagCommunityMap(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardBelowThreshold: float) -> CommunityMap:
     totalGames = len(games)
     communityTags: List[str] = []
     if tagsWithGameCount:
@@ -49,7 +87,7 @@ def getTagCommunityMap(games: List[GameDTO], tagsWithGameCount: List[TagWithGame
             if tag.game_count / totalGames < discardBelowThreshold:
                 communityTags.append(tag.tag_name)
     
-    communityMap: TagCommunityMap = {}
+    communityMap: CommunityMap = {}
 
     for game in games:
         sortedTags = sorted(game.tags, key=lambda x: x.vote_count, reverse=True)
@@ -63,7 +101,7 @@ def getTagCommunityMap(games: List[GameDTO], tagsWithGameCount: List[TagWithGame
     
     return communityMap
 
-def getTagCommunityMap3(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardBelowThreshold: float) -> TagCommunityMap:
+def getTagCommunityMap3(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardBelowThreshold: float) -> CommunityMap:
     totalGames = len(games)
     idMap = dict()
     for game in games:
@@ -75,7 +113,7 @@ def getTagCommunityMap3(games: List[GameDTO], tagsWithGameCount: List[TagWithGam
             if tag.game_count / totalGames < discardBelowThreshold:
                 communityTags.append(tag.tag_name)
     
-    communityMap: TagCommunityMap = {}
+    communityMap: CommunityMap = {}
     for game in games:
         sortedTags = sorted(game.tags, key=lambda x: x.vote_count, reverse=True)
         sortedTags = [x for x in game.tags if x.tag_name in communityTags]
@@ -140,7 +178,7 @@ def gamesAveragePositivePercentage(games: List[GameDTO]):
     return total/passed
 
 def drawReleaseYearBarChart(games: List[GameDTO]):
-    releaseYears = [game.release_year for game in games if game.release_year != 0]
+    releaseYears = [game.release_year for game in games if game.release_year not in range(0,3)]
     yearCounts = Counter(releaseYears)
     sortedYears = sorted(yearCounts.items())
     years, counts = zip(*sortedYears)
@@ -171,3 +209,60 @@ def generateCommunityInDegreeMatrix(communityMap:Dict[str,GameDTO]):
                 else:
                     communitymatrix[pointedcommunity][community] += 1
     return communitymatrix
+
+def getLouvainCommunities(gcc: nx.Graph, games: List[GameDTO]) -> CommunityMap:
+    lvcMap: CommunityMap = {}
+    lvc: List[Set[int]] = nx.community.louvain_communities(gcc, seed=7)
+    for i, gameIDs in enumerate(lvc):
+        louvainGameDTOs: List[GameDTO] = []
+        for gameID in gameIDs:
+            louvainGameDTOs.append(
+                next(game for game in games if game.steam_id == gameID)
+            )
+        lvcMap[f"louvain_{i}"] = list(louvainGameDTOs)
+    return lvcMap
+
+def powerlawFitForArrayOfInts(numbers: List[int]):
+    fit = powerlaw.Fit(numbers, discrete=True)
+    print(f"Alpha (Gamma): {fit.alpha}")
+
+    plt.figure(figsize=[15,15])
+    sns.histplot(numbers, bins=range(max(numbers)+2), color="skyblue", edgecolor="black")
+    plt.title("In-degree distribution of GCC")
+    plt.xlabel("In-degree")
+    plt.ylabel("Frequency")
+    plt.show()
+
+    degreeCounts = {}
+    for degree in numbers:
+        degreeCounts[degree] = degreeCounts.get(degree, 0) + 1
+
+    x = list(degreeCounts.keys())
+    y = list(degreeCounts.values())
+
+    plt.figure(figsize=[15,15])
+    sns.scatterplot(x=x, y=y, s=60, color="skyblue", edgecolor="black")
+    plt.xscale("log")
+    plt.yscale("log")
+    plt.title("Count of In-degrees from GCC")
+    plt.xlabel("In-degree")
+    plt.ylabel("Frequency")
+    plt.show()
+
+def gammaForCommunities(gcc: nx.Graph, communityMap: CommunityMap, steamIDToGame: dict[int, GameDTO], plotHist: bool = False):
+    alphaGammas: Dict[str, float] = {}
+    for tagComm, gameList in communityMap.items():
+        GComm = gcc.subgraph([game.steam_id for game in gameList])
+        nodeAna = nodeAnalysis(GComm, steamIDToGame, communityMap, 0)
+        inDegrees = [inDegree for _, inDegree in nodeAna.inDegreeSorted]
+        if len(np.unique(inDegrees)) >= 3:
+            fit = powerlaw.Fit(inDegrees, discrete=True, verbose=False)
+            alphaGammas[tagComm] = fit.alpha
+    
+    if plotHist:
+        plt.figure()
+        plt.hist(alphaGammas.values(), bins=range(0,15))
+        plt.xticks(range(0,15))
+        plt.xlabel("Alpha (Gamma) value")
+        plt.ylabel("Frequency")
+        plt.show()  
