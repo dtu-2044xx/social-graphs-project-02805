@@ -125,6 +125,19 @@ def gamesAverageLongDescriptionSentiment(games: List[GameDTO]):
     if len(sentiments) == 0:
         return -1
     return sum(sentiments)/len(sentiments)
+def gamesAveragePositivePercentage(games: List[GameDTO]):
+    total = 0
+    passed = 0
+    for g in games:
+        try:
+            if g.total_pos_eng_revs_perc >=0:
+                total += g.total_pos_eng_revs_perc
+                passed +=1
+        except:
+            print()
+    if passed==0:
+        return -1
+    return total/passed
 
 def drawReleaseYearBarChart(games: List[GameDTO]):
     releaseYears = [game.release_year for game in games if game.release_year != 0]
