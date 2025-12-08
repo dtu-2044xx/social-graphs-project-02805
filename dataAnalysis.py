@@ -79,18 +79,27 @@ def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: Comm
         eigenCentralityOutSorted=eigenCentralityOutSorted
     )
 
-def getTagCommunityMap(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardBelowThreshold: float) -> CommunityMap:
+def getTagCommunityMap(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardAboveThreshold: float) -> CommunityMap:
     totalGames = len(games)
     communityTags: List[str] = []
     if tagsWithGameCount:
         for tag in tagsWithGameCount:
-            if tag.game_count / totalGames < discardBelowThreshold:
+            if tag.game_count / totalGames < discardAboveThreshold:
                 communityTags.append(tag.tag_name)
     
     communityMap: CommunityMap = {}
 
     for game in games:
         sortedTags = sorted(game.tags, key=lambda x: x.vote_count, reverse=True)
+        sortedTags = [tag for tag in sortedTags if tag.tag_name in communityTags]
+        
+        if len(sortedTags) == 0:
+            if "No community" in communityMap:
+                communityMap["No community"].append(game)
+            else:
+                communityMap["No community"] = [game]
+            continue
+
         for tag in sortedTags:
             if tag.tag_name in communityTags:
                 if tag.tag_name in communityMap:
@@ -98,10 +107,10 @@ def getTagCommunityMap(games: List[GameDTO], tagsWithGameCount: List[TagWithGame
                 else:
                     communityMap[tag.tag_name] = [game]
                 break
-    
+
     return communityMap
 
-def getTagCommunityMap3(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardBelowThreshold: float) -> CommunityMap:
+def getTagCommunityMap3(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardAboveThreshold: float) -> CommunityMap:
     totalGames = len(games)
     idMap = dict()
     for game in games:
@@ -110,13 +119,13 @@ def getTagCommunityMap3(games: List[GameDTO], tagsWithGameCount: List[TagWithGam
     communityTags: List[str] = []
     if tagsWithGameCount:
         for tag in tagsWithGameCount:
-            if tag.game_count / totalGames < discardBelowThreshold:
+            if tag.game_count / totalGames < discardAboveThreshold:
                 communityTags.append(tag.tag_name)
     
     communityMap: CommunityMap = {}
     for game in games:
         sortedTags = sorted(game.tags, key=lambda x: x.vote_count, reverse=True)
-        sortedTags = [x for x in game.tags if x.tag_name in communityTags]
+        sortedTags = [x for x in sortedTags if x.tag_name in communityTags]
         tagOccurenceMap = dict()
         mltk = [idMap[x] for x in game.more_like_this if x in idMap.keys()]
         for tag in sortedTags:
@@ -278,15 +287,67 @@ def gammaForCommunities(gcc: nx.Graph, communityMap: CommunityMap, steamIDToGame
     
     return alphaGammas
 
-def gammaValuesAndSizeRelationPlot(gammaData: Dict[str, float], community: CommunityMap):
+def gammaValuesAndSizeRelationPlot(gammaData: Dict[str, float], community: CommunityMap, printGammaPerComm: bool = False):
     x = []
     y = []
     for comm, gamma in dict(sorted(gammaData.items(), key=lambda x: x[1])).items():
         x.append(len(community.communityMap[comm]))
         y.append(gamma)
-        print(f"{comm} of size {len(community.communityMap[comm])} has gamma = {gamma}")
+        if printGammaPerComm:
+            print(f"{comm} of size {len(community.communityMap[comm])} has gamma = {gamma}")
     plt.figure()
     plt.scatter(x,y)
     plt.xlabel("Community size")
     plt.ylabel("Alpha (Gamma) value")
+    plt.show()
+
+def getThresholdForHighestModularity(gcc: nx.Graph, games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], communityApproach: int, showPlot: bool, plotTitle: str = None) -> float:
+    thresholds = np.arange(0.000, 1.000, 0.01)
+    if communityApproach == 1:
+        modularities = [nx.community.modularity(gcc,toPartition(list(getTagCommunityMap(games,tagsWithGameCount,x).values()))) for x in thresholds]
+    else:
+        modularities = [nx.community.modularity(gcc,toPartition(list(getTagCommunityMap3(games,tagsWithGameCount,x).values()))) for x in thresholds]
+    thresholdForHighestModularity = thresholds[modularities.index(max(modularities))]
+    if showPlot:
+        plt.title(plotTitle)
+        plt.xlabel("Threshold")
+        plt.ylabel("Modularity")
+        plt.plot(thresholds,modularities)
+        plt.show()
+    return thresholdForHighestModularity
+
+def plotReviewSentimentOverPosPerc(games: List[GameDTO]):
+    score = []
+    reviewsentiment = []
+    for g in games:
+        if len(g.review_sentiments) == 0 or g.total_pos_eng_revs_perc == -1:
+            continue
+        score.append(g.total_pos_eng_revs_perc)
+        avg = 0
+        for review in g.review_sentiments:
+            avg+= review.sentiment_score
+        avg = avg/len(g.review_sentiments)
+        reviewsentiment.append(avg)
+    plt.xlabel("Positive review percent")
+    plt.ylabel("Avg review sentiment")
+    plt.title("Review sentiment over game english review score")
+    plt.scatter(score,reviewsentiment)
+    plt.savefig("./figures/sentiment-scatter.pdf", format="pdf", bbox_inches="tight")
+    plt.show()
+
+def plotSentimentOverComm(communityMap: CommunityMap, mode: int, plotTitle: str):
+    coms = list(communityMap.keys())
+    if mode == 0:
+        sentiment = [gamesAverageShortDescriptionSentiment(communityMap[community]) for community in coms ]
+
+    elif mode == 1:
+        sentiment = [gamesAverageLongDescriptionSentiment(communityMap[community]) for community in coms ]
+    else:
+        sentiment = [gamesAverageReviewSentiment(communityMap[community]) for community in coms ]
+    plt.figure(figsize=[40,15],dpi=100)
+    plt.title(plotTitle)
+    plt.ylim(4, 7.5)
+    plt.ylabel("Sentiment")
+    plt.xticks(rotation=90)
+    plt.bar([x for y, x in sorted(zip(sentiment, coms)) if y>0],[y for y in sorted(sentiment) if y>0])
     plt.show()
