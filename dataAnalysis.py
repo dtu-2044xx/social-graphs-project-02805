@@ -55,7 +55,7 @@ def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: Comm
     eigenCentralityOutSorted = sorted(eigenCentralityOut.items(), key=lambda x: x[1], reverse=True)
 
     if printTopX > 0:
-        print(f"{f"Top {printTopX} for":<11}{"In-degree":<55}{"Node-Bet-central":<65}{"Eigen-in":<70}{"Eigen-out"}")
+        print(f"{f"Top {printTopX} for":<11}{"In-degree":<65}{"Node-Bet-central":<65}{"Eigen-in":<70}{"Eigen-out"}")
         for i in range(printTopX):
             steamIDEigenIn = eigenCentralityInSorted[i][0]
             steamIDEigenOut = eigenCentralityOutSorted[i][0]
@@ -68,7 +68,7 @@ def nodeAnalysis(GCC: nx.Graph, gameDict: Dict[int, GameDTO], communityMap: Comm
                         commEigOut = community
                     if game.steam_id == steamIDBetCent:
                         commBetCent = community
-            print(f"{i+1:<11}{f"{gameDict[inDegreeSorted[i][0]].title} ({inDegreeSorted[i][1]})":<55}{f"{gameDict[betCentralitySorted[i][0]].title} ({commBetCent})":<65}{f"{gameDict[eigenCentralityInSorted[i][0]].title} ({commEigIn})":<70}{f"{gameDict[eigenCentralityOutSorted[i][0]].title} ({commEigOut})"}")
+            print(f"{i+1:<11}{f"{gameDict[inDegreeSorted[i][0]].title} [{gameDict[inDegreeSorted[i][0]].release_year}] ({inDegreeSorted[i][1]})":<65}{f"{gameDict[betCentralitySorted[i][0]].title} ({commBetCent})":<65}{f"{gameDict[eigenCentralityInSorted[i][0]].title} ({commEigIn})":<70}{f"{gameDict[eigenCentralityOutSorted[i][0]].title} ({commEigOut})"}")
   
     return NodeAnalysis(
         totalDegSorted=totalDegSorted,
@@ -110,7 +110,7 @@ def getTagCommunityMap(games: List[GameDTO], tagsWithGameCount: List[TagWithGame
 
     return communityMap
 
-def getTagCommunityMap3(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardAboveThreshold: float) -> CommunityMap:
+def getTagCommunityMap2(games: List[GameDTO], tagsWithGameCount: List[TagWithGameCountDTO], discardAboveThreshold: float) -> CommunityMap:
     totalGames = len(games)
     idMap = dict()
     for game in games:
@@ -147,11 +147,7 @@ def getTagCommunityMap3(games: List[GameDTO], tagsWithGameCount: List[TagWithGam
 def gameAverageReviewSentiment(game:GameDTO):
     sentiments = [x.sentiment_score for x in game.review_sentiments]
     return sum(sentiments)/len(sentiments)
-def toSentimentsBoxPlotData(games:List[GameDTO]):
-    games2 = [game for game in games if len(game.review_sentiments) >0]
-    titles = [game.title for game in games2]
-    sentiments = [[review.sentiment_score for review in game.review_sentiments] for game in games2]
-    return titles, sentiments
+
 def gamesAverageReviewSentiment(games:List[GameDTO]):
     try:
         games2 = [game for game in games if len(game.review_sentiments) >0]
@@ -160,31 +156,21 @@ def gamesAverageReviewSentiment(games:List[GameDTO]):
         return total/a
     except:
         return -1
+    
 def toPartition(communities):
     return [set([game.steam_id for game in x]) for x in communities]
+
 def gamesAverageShortDescriptionSentiment(games: List[GameDTO]):
     sentiments = [game.short_desc_sentiment for game in games if game.short_desc_sentiment > 0]
     if len(sentiments) == 0:
         return -1
     return sum(sentiments)/len(sentiments)
+
 def gamesAverageLongDescriptionSentiment(games: List[GameDTO]):
     sentiments = [game.long_desc_sentiment for game in games if game.long_desc_sentiment > 0]
     if len(sentiments) == 0:
         return -1
     return sum(sentiments)/len(sentiments)
-def gamesAveragePositivePercentage(games: List[GameDTO]):
-    total = 0
-    passed = 0
-    for g in games:
-        try:
-            if g.total_pos_eng_revs_perc >=0:
-                total += g.total_pos_eng_revs_perc
-                passed +=1
-        except:
-            print()
-    if passed==0:
-        return -1
-    return total/passed
 
 def drawReleaseYearBarChart(games: List[GameDTO]):
     releaseYears = [game.release_year for game in games if game.release_year not in range(0,3)]
@@ -199,26 +185,6 @@ def drawReleaseYearBarChart(games: List[GameDTO]):
     plt.ylabel("Amount of games")
     plt.show()
 
-def generateCommunityInDegreeMatrix(communityMap:Dict[str,GameDTO]):
-    reversecommunitymap2 = dict()
-    for community in communityMap.keys():
-        for game in communityMap[community]:
-            reversecommunitymap2[game.steam_id]=community
-    communitymatrix = dict()
-    for community in communityMap.keys():
-        for game in communityMap[community]:
-            for mlt in game.more_like_this:
-                if mlt not in reversecommunitymap2.keys():
-                    continue
-                pointedcommunity = reversecommunitymap2[mlt]
-                if pointedcommunity not in communitymatrix.keys():
-                    communitymatrix[pointedcommunity] = dict()
-                if community not in communitymatrix[pointedcommunity].keys():
-                    communitymatrix[pointedcommunity][community] =1
-                else:
-                    communitymatrix[pointedcommunity][community] += 1
-    return communitymatrix
-
 def getLouvainCommunities(gcc: nx.Graph, games: List[GameDTO]) -> CommunityMap:
     lvcMap: CommunityMap = {}
     lvc: List[Set[int]] = nx.community.louvain_communities(gcc, seed=7)
@@ -232,30 +198,6 @@ def getLouvainCommunities(gcc: nx.Graph, games: List[GameDTO]) -> CommunityMap:
     return lvcMap
 
 def powerlawFitForArrayOfInts(numbers: List[int]):
-    fit = powerlaw.Fit(numbers, discrete=True)
-    print(f"Alpha (Gamma): {fit.alpha}")
-
-    #plt.figure(figsize=[15,15])
-    #sns.histplot(numbers, bins=range(max(numbers)+2), color="skyblue", edgecolor="black")
-    #plt.title("In-degree distribution of GCC")
-    #plt.xlabel("In-degree")
-    #plt.ylabel("Frequency")
-
-    degreeCounts = {}
-    for degree in numbers:
-        degreeCounts[degree] = degreeCounts.get(degree, 0) + 1
-
-    x = list(degreeCounts.keys())
-    y = list(degreeCounts.values())
-
-    #plt.figure(figsize=[15,15])
-    #sns.scatterplot(x=x, y=y, s=60, color="skyblue", edgecolor="black")
-    #plt.xscale("log")
-    #plt.yscale("log")
-    #plt.title("Count of In-degrees from GCC")
-    #plt.xlabel("In-degree")
-    #plt.ylabel("Frequency")
-
     values, counts = np.unique(numbers, return_counts=True)
     ccdf = np.cumsum(counts[::-1])[::-1] / sum(counts)
     plt.figure(figsize=[15,15])
@@ -306,7 +248,7 @@ def getThresholdForHighestModularity(gcc: nx.Graph, games: List[GameDTO], tagsWi
     if communityApproach == 1:
         modularities = [nx.community.modularity(gcc,toPartition(list(getTagCommunityMap(games,tagsWithGameCount,x).values()))) for x in thresholds]
     else:
-        modularities = [nx.community.modularity(gcc,toPartition(list(getTagCommunityMap3(games,tagsWithGameCount,x).values()))) for x in thresholds]
+        modularities = [nx.community.modularity(gcc,toPartition(list(getTagCommunityMap2(games,tagsWithGameCount,x).values()))) for x in thresholds]
     thresholdForHighestModularity = thresholds[modularities.index(max(modularities))]
     if showPlot:
         plt.title(plotTitle)
