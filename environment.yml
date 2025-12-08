@@ -12,16 +12,11 @@ dependencies:
   - networkx
   - matplotlib
   - jupyter
-  - seaborn
 
   - requests
-  - beautifulsoup4
-  - flask
   - pydantic
   - sqlalchemy
-  - alembic
   
-  - wordcloud
   - nltk
 
   - pip

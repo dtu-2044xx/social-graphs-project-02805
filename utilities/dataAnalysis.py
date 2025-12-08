@@ -1,10 +1,9 @@
 import networkx as nx
-from datamodel.dto import *
+from utilities.dto import *
 from typing import Dict, List, Set, Tuple
 from collections import Counter
 import matplotlib.pyplot as plt
 import powerlaw
-import seaborn as sns
 import numpy as np
 from pydantic import BaseModel
 

@@ -1,10 +1,10 @@
 import requests
 import re
-from datamodel.dto import *
-from sentimentCalc import calculateSentimentOfText
+from utilities.dto import *
+from utilities.sentimentCalc import calculateSentimentOfText
 from typing import Tuple, List
 from datetime import datetime
-from client import get_all_games
+from utilities.client import get_all_games
 
 
 def get_dto_from_steam(steamid) -> GameDTO:

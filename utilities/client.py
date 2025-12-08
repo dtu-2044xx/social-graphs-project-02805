@@ -1,9 +1,9 @@
-from datamodel.dto import *
+from utilities.dto import *
 from typing import List
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 import os
-from datamodel.database import *
+from utilities.database import *
 from sqlalchemy.orm import Session as SQLAlchemySession
 
 DB_FILE = "data.db"

@@ -1,14 +1,12 @@
 import networkx as nx
 import matplotlib.pyplot as plt
-from datamodel.dto import *
-from dataAnalysis import *
-from typing import List, Set
+from utilities.dto import *
+from utilities.dataAnalysis import *
+from typing import List
 import pandas as pd
-import seaborn as sns
 from collections import defaultdict
 from pydantic import BaseModel
 import plotly.graph_objects as go
-import matplotlib.colors as mcol
 
 class GraphDrawOptions(BaseModel):
     nodeSizes: bool

@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, Float, Table, Boolean, TypeDecorator, Text, func
 from sqlalchemy.orm import declarative_base, relationship, joinedload, selectinload, Session
-from datamodel.dto import *
+from utilities.dto import *
 import json
 from sqlalchemy.exc import IntegrityError
 from typing import List
