@@ -107,8 +107,8 @@ def get_dto_from_steam(steamid) -> GameDTO:
     return GameDTO(
         steam_id=steamid,
         title=title,
-        short_desc_sentiment=longdescSentiment if longdescSentiment is not None else -1.0,
-        long_desc_sentiment=shortdescSentiment if shortdescSentiment is not None else -1.0,
+        long_desc_sentiment=longdescSentiment if longdescSentiment is not None else -1.0,
+        short_desc_sentiment=shortdescSentiment if shortdescSentiment is not None else -1.0,
         age_rating=ageRating,
         total_revs=int(totalreviews.replace(",", "")),
         total_pos_revs_perc=int(positivepercents.replace(",", "")),
