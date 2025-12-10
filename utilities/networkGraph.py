@@ -7,6 +7,7 @@ import pandas as pd
 from collections import defaultdict
 from pydantic import BaseModel
 import plotly.graph_objects as go
+import matplotlib.colors as mcolors
 
 class GraphDrawOptions(BaseModel):
     nodeSizes: bool
@@ -204,50 +205,6 @@ def communitySankeyFlow(gcc: nx.Graph, communityMap1: CommunityMap, communityMap
     )
     fig.show()
 
-def drawTagCommunityBackbone(G: nx.DiGraph, lvc):
-    lG = nx.Graph()
-    gameToLouvain = {}
-    for i, comm in enumerate(lvc):
-        lG.add_node(i, size=len(comm))
-        for steamID in comm:
-            gameToLouvain[steamID] = i
-    
-    interCommEdges = defaultdict(int)
-    for u, v in G.edges():
-        uComm = gameToLouvain.get(u)
-        vComm = gameToLouvain.get(v)
-
-        if uComm is not None and vComm is not None and uComm != vComm:
-            edgePair = tuple(sorted((uComm, vComm)))
-            interCommEdges[edgePair] += 1
-    
-    for (comm1, comm2), weight in interCommEdges.items():
-        lG.add_edge(comm1, comm2, weight=weight)
-    
-    plt.figure(figsize=[15,15])
-    pos = nx.forceatlas2_layout(
-        lG,
-        max_iter=500,
-        scaling_ratio=2.0,
-        gravity=1.0,
-        strong_gravity=True,
-        seed=7
-    )
-    nodeSizes = [lG.nodes[node]["size"]*100 for node in lG.nodes()]
-    edgeWeights = [lG.edges[edge]["weight"] for edge in lG.edges()]
-    edgeWeightsScaled = [w * 0.1 for w in edgeWeights]
-    commCount = lG.number_of_nodes()
-    cmap = plt.colormaps["tab20"]
-    nodeColors = [cmap(i) for i in range(commCount)]
-    nodeLabels = {node: f"Louvain_{node}" for node in lG.nodes()}
-
-    nx.draw_networkx_nodes(lG, pos, node_size=nodeSizes, node_color=nodeColors, alpha=0.9)
-    nx.draw_networkx_edges(lG, pos, width=edgeWeightsScaled, alpha=0.5, edge_color="gray")
-    nx.draw_networkx_labels(lG, pos, labels=nodeLabels, font_size=10, font_color="black")
-
-    plt.axis("off")
-    plt.show()
-
 def drawTagCommunityBackbone(G: nx.DiGraph, communities: CommunityMap, weightThreshold: int):
     lG = nx.Graph()
     gameToCommunity = {}
@@ -277,12 +234,12 @@ def drawTagCommunityBackbone(G: nx.DiGraph, communities: CommunityMap, weightThr
     isolatedNodes = list(nx.isolates(backboneG))
     backboneG.remove_nodes_from(isolatedNodes)
 
-    plt.figure(figsize=[15,15])
+    plt.figure(figsize=[25,25])
     pos = nx.forceatlas2_layout(
         backboneG,
-        max_iter=500,
+        max_iter=5000,
         scaling_ratio=2.0,
-        gravity=5,
+        gravity=5.0,
         strong_gravity=True,
         seed=7
     )
@@ -295,7 +252,18 @@ def drawTagCommunityBackbone(G: nx.DiGraph, communities: CommunityMap, weightThr
     nodeLabels = {node:f"{node}" for node in backboneG.nodes()}
 
     drawnNodes = nx.draw_networkx_nodes(backboneG, pos, node_size=nodeSizes, node_color=commSizes, cmap=plt.cm.tab20, alpha=0.9)
-    nx.draw_networkx_edges(backboneG, pos, width=edgeWeightsScaled, alpha=0.5, edge_color="gray")
+
+    cmap = plt.cm.tab20
+    nodeColors = {node: cmap(commSizes[i] % 20) for i, node in enumerate(backboneG.nodes())}
+    edgeColors = []
+    for u, v in backboneG.edges():
+        c1 = mcolors.to_rgb(nodeColors[u])
+        c2 = mcolors.to_rgb(nodeColors[v])
+        blended = tuple((c1[i] + c2[i]) / 2 for i in range(3))
+        edgeColors.append(blended)
+
+    nx.draw_networkx_edges(backboneG, pos, width=edgeWeightsScaled, alpha=0.5, edge_color=edgeColors)
+
     nx.draw_networkx_labels(backboneG, pos, labels=nodeLabels, font_size=7, font_color="black")
 
     cbar = plt.colorbar(drawnNodes)

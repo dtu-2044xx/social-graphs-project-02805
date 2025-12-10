@@ -134,7 +134,7 @@ def getTagCommunityMap2(games: List[GameDTO], tagsWithGameCount: List[TagWithGam
                     if tag.tag_name in [t.tag_name for t in neighbour.tags]:
                         tagOccurenceMap[tag.tag_name] +=1000000
         if len(sortedTags) == 0:
-            toptag = "Slop"
+            toptag = "No Community"
         else:
             toptag = sorted(sortedTags,key= lambda x: tagOccurenceMap[x.tag_name]+x.vote_count/100,reverse=True)[0].tag_name
         if toptag in communityMap.keys():
@@ -197,6 +197,8 @@ def getLouvainCommunities(gcc: nx.Graph, games: List[GameDTO]) -> CommunityMap:
     return lvcMap
 
 def powerlawFitForArrayOfInts(numbers: List[int]):
+    fit = powerlaw.Fit(numbers, discrete=True, verbose=False)
+    print(f"Gamma = {fit.alpha}")
     values, counts = np.unique(numbers, return_counts=True)
     ccdf = np.cumsum(counts[::-1])[::-1] / sum(counts)
     plt.figure(figsize=[15,15])
