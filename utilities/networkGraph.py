@@ -264,7 +264,7 @@ def drawTagCommunityBackbone(G: nx.DiGraph, communities: CommunityMap, weightThr
 
     nx.draw_networkx_edges(backboneG, pos, width=edgeWeightsScaled, alpha=0.5, edge_color=edgeColors)
 
-    nx.draw_networkx_labels(backboneG, pos, labels=nodeLabels, font_size=7, font_color="black")
+    nx.draw_networkx_labels(backboneG, pos, labels=nodeLabels, font_size=10, font_color="black")
 
     cbar = plt.colorbar(drawnNodes)
     cbar.set_label("Number of games in community")

@@ -203,9 +203,9 @@ def powerlawFitForArrayOfInts(numbers: List[int]):
     ccdf = np.cumsum(counts[::-1])[::-1] / sum(counts)
     plt.figure(figsize=[15,15])
     plt.loglog(values, ccdf, marker="o", linestyle="none")
-    plt.xlabel("In-degree k")
-    plt.ylabel("P(K >= k)")
-    plt.title("CCDF of in-degree distribution")
+    plt.xlabel("In-degree k", fontsize=20)
+    plt.ylabel("P(K >= k)", fontsize=20)
+    plt.title("CCDF of in-degree distribution", fontsize=22)
     plt.savefig("./figures/ccdf-gcc.pdf", format="pdf", bbox_inches="tight")
     plt.show()
 
@@ -223,8 +223,9 @@ def gammaForCommunities(gcc: nx.Graph, communityMap: CommunityMap, steamIDToGame
         plt.figure(figsize=[15,15])
         plt.hist(alphaGammas.values(), bins=range(0,15), rwidth=0.9)
         plt.xticks(range(0,15))
-        plt.xlabel("\u03B3") # Unicode for little gamma
-        plt.ylabel("Frequency across community subgraphs")
+        plt.xlabel("\u03B3", fontsize=20) # Unicode for little gamma
+        plt.ylabel("Frequency across community subgraphs", fontsize=20)
+        plt.title("Distribution of gamma across communities", fontsize=22)
         plt.savefig("./figures/gamma-distribution.pdf", format="pdf", bbox_inches="tight")
         plt.show()  
     
